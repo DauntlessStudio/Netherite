@@ -30,7 +30,7 @@ function prepareFixture(name: string, extraImports: Record<string, string> = {})
 }
 
 /** Builds the fixture in `dir` and returns the combined stdout and stderr. */
-async function buildFixture(dir: string, flags: string[] = []): Promise<string> {
+async function runBuild(dir: string, flags: string[] = []): Promise<{ success: boolean; code: number; log: string }> {
     const output = await new Deno.Command(Deno.execPath(), {
         args: ["run", "-A", "--config", path.join(repoRoot, "deno.json"), path.join(repoRoot, "tests", "helpers", "build_runner.ts"), ...flags],
         cwd: dir,
@@ -39,12 +39,12 @@ async function buildFixture(dir: string, flags: string[] = []): Promise<string> 
     }).output();
 
     const decoder = new TextDecoder();
-    const log = `${decoder.decode(output.stdout)}\n${decoder.decode(output.stderr)}`;
+    return { success: output.success, code: output.code, log: `${decoder.decode(output.stdout)}\n${decoder.decode(output.stderr)}` };
+}
 
-    if (!output.success) {
-        throw new Error(`Build failed (code ${output.code})\n${log}`);
-    }
-
+async function buildFixture(dir: string, flags: string[] = []): Promise<string> {
+    const { success, code, log } = await runBuild(dir, flags);
+    if (!success) throw new Error(`Build failed (code ${code})\n${log}`);
     return log;
 }
 
@@ -244,6 +244,29 @@ Deno.test({
 
             const manifest = readJson(bpManifestPath(dir));
             assertEquals(manifest.header.min_engine_version, [1, 26, 60]);
+        } finally {
+            await Deno.remove(dir, { recursive: true });
+        }
+    },
+});
+
+Deno.test({
+    name: "build: an invalid format_version prints its error instead of failing silently",
+    sanitizeOps: false,
+    sanitizeResources: false,
+    fn: async () => {
+        const dir = prepareFixture("addon");
+
+        try {
+            const configPath = path.join(dir, "netherite.config.ts");
+            Deno.writeTextFileSync(configPath, Deno.readTextFileSync(configPath).replace(`"1.21.90"`, `"1.21"`));
+
+            // --spinner builds the way the CLI does. While the spinner runs, Logger holds messages, which is how
+            // this error used to be lost.
+            const { success, log } = await runBuild(dir, ["--spinner"]);
+            assertEquals(success, false);
+            assert(log.includes("Build Failed"), log);
+            assert(log.includes(`Invalid format_version "1.21"`), log);
         } finally {
             await Deno.remove(dir, { recursive: true });
         }
