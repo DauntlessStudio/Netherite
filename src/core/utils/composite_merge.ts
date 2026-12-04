@@ -66,13 +66,37 @@ export function mergeCraftingItemCatalogs(target: ServerCraftingItemCatalog, sou
 }
 
 /**
+ * The material a `materials` key defines: `"glow:entity_alphatest"` and `"glow"` both define `glow`, the part after
+ * `:` only names its parent. `version` is not a material and keeps its own key.
+ */
+function materialName(key: string): string {
+    return key.split(":")[0];
+}
+
+/**
  * Merges two material files. A material defined in both is replaced by `source`'s definition rather than deep-merged,
- * so `+defines` lists from a module and the project are not concatenated.
+ * so `+defines` lists from a module and the project are not concatenated. Materials are matched by name, ignoring the
+ * `:parent` suffix, so `glow:entity_alphatest` in one file and `glow` or `glow:entity` in the other become a single
+ * entry with `source`'s key and definition.
  */
 export function mergeMaterials(target: ClientMaterials, source: ClientMaterials): ClientMaterials {
+    const sourceEntries = Object.entries(source.materials ?? {});
+    const sourceByName = new Map(sourceEntries.map(([key, value]) => [materialName(key), [key, value] as const]));
+    const materials: Record<string, unknown> = {};
+
+    // A replaced material keeps its position in target, so output order stays stable.
+    for (const [key, value] of Object.entries(target.materials ?? {})) {
+        const replacement = sourceByName.get(materialName(key));
+        if (replacement) materials[replacement[0]] = replacement[1];
+        else materials[key] = value;
+    }
+    for (const [key, value] of sourceEntries) {
+        if (!(key in materials)) materials[key] = value;
+    }
+
     return {
         ...target,
         ...source,
-        materials: { ...target.materials, ...source.materials },
+        materials: materials as ClientMaterials["materials"],
     };
 }

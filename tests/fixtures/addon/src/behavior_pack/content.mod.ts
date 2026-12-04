@@ -15,7 +15,8 @@ new netherite.MinecraftClientParticle({
 
 new netherite.MinecraftClientMaterial()
     .addMaterial("fixture_glow", { "+defines": ["USE_EMISSIVE"] }, "entity_alphatest")
-    .addMaterial("shared_material", { "+defines": ["FANCY"] });
+    // A different key from the project's "shared_material", for the same material: the project's should replace it.
+    .addMaterial("shared_material", { "+defines": ["FANCY"] }, "entity_alphatest");
 
 new netherite.MinecraftServerCraftingItemCatalog()
     .addItems("equipment", ["$NAMESPACE:mod_item", "$NAMESPACE:static_item"], { name: "$NAMESPACE:itemGroup.name.tools", icon: "$NAMESPACE:mod_item" })

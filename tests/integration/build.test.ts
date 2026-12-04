@@ -132,6 +132,7 @@ Deno.test({
                 assertEquals(materials["fixture_glow:entity_alphatest"], { "+defines": ["USE_EMISSIVE"] });
                 assertEquals(materials["project_material:entity"], {});
                 assertEquals(materials.shared_material, { "+defines": ["ALPHA_TEST"] });
+                assertEquals(materials["shared_material:entity_alphatest"], undefined);
             });
 
             await t.step("the crafting item catalog merges groups and drops duplicate items", () => {

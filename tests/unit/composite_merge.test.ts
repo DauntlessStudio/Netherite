@@ -70,3 +70,16 @@ Deno.test("mergeMaterials replaces a material defined twice instead of concatena
         "project:entity": {},
     });
 });
+
+Deno.test("mergeMaterials matches materials by name, ignoring the :parent suffix", () => {
+    const merged = mergeMaterials(
+        { materials: { version: "1.0.0", "glow:entity_alphatest": { "+defines": ["FANCY"] }, "other:entity": {} } },
+        { materials: { version: "1.0.0", glow: { "+defines": ["ALPHA_TEST"] }, "other:entity_alphatest": { "+states": ["Blending"] } } },
+    );
+
+    assertEquals(merged.materials, {
+        version: "1.0.0",
+        glow: { "+defines": ["ALPHA_TEST"] },
+        "other:entity_alphatest": { "+states": ["Blending"] },
+    });
+});
