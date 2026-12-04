@@ -7,7 +7,7 @@
 - Bedrock file types can now be generated from the community schemas at https://github.com/Blockception/Minecraft-bedrock-json-schemas with `deno task schemas`, covering manifests, items, blocks, entities, recipes, loot and trade tables, particles, materials, the crafting item catalog and the client resource files.
 - `Manifest` is now generated from the community schema and covers manifest format versions 1, 2 and 3 (`ManifestV1`, `ManifestV2`, `ManifestV3`). Manifest versions are typed as `[major, minor, patch]` tuples, and an invalid `format_version` in `netherite.config.ts` now fails the build with a clear error.
 - Added `MinecraftClientParticle` for writing particle effects from `*.mod.ts` files.
-- Added `materials/entity.material` as a merged file, with `MinecraftClientMaterial` for adding materials from `*.mod.ts` files. A material defined by both a module and the project uses the project's definition.
+- Added `materials/entity.material` as a merged file, with `MinecraftClientMaterial` for adding materials from `*.mod.ts` files. A material defined by both a module and the project uses the project's definition. Material types are open: documented defines, states and settings autocomplete, but undocumented values and properties are accepted.
 - Added `item_catalog/crafting_item_catalog.json` as a merged file, with `MinecraftServerCraftingItemCatalog` for adding items from `*.mod.ts` files. Categories and groups with the same name are combined and duplicate items are dropped.
 ## [1.2.1] - 09/9/2026
 - Fixed issue where the `netherite build --obfuscated` flag wasn't processed.
