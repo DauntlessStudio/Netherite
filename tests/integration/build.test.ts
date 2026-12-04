@@ -227,3 +227,25 @@ netherite.MinecraftServerManifest.fromDefault({
         }
     },
 });
+
+Deno.test({
+    name: "build: a four-part format_version from `netherite init` builds",
+    sanitizeOps: false,
+    sanitizeResources: false,
+    fn: async () => {
+        const dir = prepareFixture("addon");
+
+        try {
+            // `netherite init` writes Mojang's release version (e.g. 1.26.60.5) for "latest".
+            const configPath = path.join(dir, "netherite.config.ts");
+            Deno.writeTextFileSync(configPath, Deno.readTextFileSync(configPath).replace(`"1.21.90"`, `"1.26.60.5"`));
+
+            await buildFixture(dir);
+
+            const manifest = readJson(bpManifestPath(dir));
+            assertEquals(manifest.header.min_engine_version, [1, 26, 60]);
+        } finally {
+            await Deno.remove(dir, { recursive: true });
+        }
+    },
+});
