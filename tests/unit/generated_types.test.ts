@@ -88,9 +88,7 @@ Deno.test("generated types accept representative Bedrock files", () => {
 Deno.test("Manifest.engineVersion parses format versions into tuples", () => {
     assertEquals(ManifestBuilder.engineVersion("1.21.90"), [1, 21, 90]);
     assertEquals(ManifestBuilder.engineVersion("1.21.100"), [1, 21, 100]);
-    // netherite init writes Mojang's four-part release version for "latest".
-    assertEquals(ManifestBuilder.engineVersion("1.26.60.5"), [1, 26, 60]);
-    assertThrows(() => ManifestBuilder.engineVersion("1.26.60.5.1"), Error, "Invalid format_version");
+    assertThrows(() => ManifestBuilder.engineVersion("1.26.60.5"), Error, "Invalid format_version");
     assertThrows(() => ManifestBuilder.engineVersion("1.21"), Error, "Invalid format_version");
     assertThrows(() => ManifestBuilder.engineVersion("latest"), Error, "Invalid format_version");
 });

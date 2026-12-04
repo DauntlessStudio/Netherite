@@ -1,6 +1,6 @@
 import { assert, assertEquals, assertExists } from "@std/assert";
 import * as path from "@std/path";
-import { copyDirSync, JSONCParse } from "../../src/core/utils/fileIO.ts";
+import { copyDirSync, doesPathExist, JSONCParse } from "../../src/core/utils/fileIO.ts";
 
 const repoRoot = path.resolve(path.dirname(path.fromFileUrl(import.meta.url)), "..", "..");
 const fixturesDir = path.join(repoRoot, "tests", "fixtures");
@@ -257,21 +257,22 @@ netherite.MinecraftServerManifest.fromDefault({
 });
 
 Deno.test({
-    name: "build: a four-part format_version from `netherite init` builds",
+    name: "build: a four-part format_version in netherite.config.ts fails with a fix suggestion",
     sanitizeOps: false,
     sanitizeResources: false,
     fn: async () => {
         const dir = prepareFixture("addon");
 
         try {
-            // `netherite init` writes Mojang's release version (e.g. 1.26.60.5) for "latest".
+            // Projects created before `netherite init` dropped the fourth part have Mojang's release version here.
             const configPath = path.join(dir, "netherite.config.ts");
             Deno.writeTextFileSync(configPath, Deno.readTextFileSync(configPath).replace(`"1.21.90"`, `"1.26.60.5"`));
 
-            await buildFixture(dir);
-
-            const manifest = readJson(bpManifestPath(dir));
-            assertEquals(manifest.header.min_engine_version, [1, 26, 60]);
+            const { success, log } = await runBuild(dir, ["--spinner"]);
+            assertEquals(success, false);
+            assert(log.includes(`netherite.config.ts: Invalid format_version "1.26.60.5"`), log);
+            assert(log.includes(`"1.26.60"`), log);
+            assertEquals(doesPathExist(bpManifestPath(dir)), false);
         } finally {
             await Deno.remove(dir, { recursive: true });
         }

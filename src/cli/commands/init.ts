@@ -1,6 +1,7 @@
 import { Project, type ProjectType, type ProjectOptions } from "../../core/classes/project.ts";
 import { Config } from "../../core/core.ts";
 import { Logger } from "../../core/utils/logger.ts";
+import { isFormatVersion, toFormatVersion } from "../../core/utils/format_version.ts";
 import { Command } from "../command.ts";
 import type { CommandData } from "../command.ts";
 import { addLabelsToRepo, getNewRepoOwner, publishToGitHub, type GitHubPublishData } from "../utils/github.ts";
@@ -59,7 +60,7 @@ new Command<InitCommandData>({
 			},
 			format_version: {
 				type: "string",
-				description: "The format version of the project, will prompt if missing. Use 'latest' to get the latest version",
+				description: "The format version of the project as <major>.<minor>.<patch>, will prompt if missing. Use 'latest' to get the latest version",
 				optional: true,
 			},
 			type: {
@@ -106,9 +107,10 @@ new Command<InitCommandData>({
 	validateArgs(_args) {
         const validName = _args.options.name === undefined || (typeof _args.options.name === "string" && _args.options.name.length > 0);
         const validAuthor = _args.options.author === undefined || (typeof _args.options.author === "string" && _args.options.author.length > 0);
-        // TODO: Add regex for namespace and format version validation
+        // TODO: Add regex for namespace validation
         const validNamespace = _args.options.namespace === undefined || (typeof _args.options.namespace === "string" && _args.options.namespace.length > 0);
-        const validFormatVersion = _args.options.format_version === undefined || (typeof _args.options.format_version === "string" && _args.options.format_version.length > 0);
+        const validFormatVersion = _args.options.format_version === undefined || _args.options.format_version === "latest" || isFormatVersion(_args.options.format_version);
+        if (!validFormatVersion) Logger.error(`Invalid --format_version "${_args.options.format_version}", expected <major>.<minor>.<patch> such as 1.21.90, or "latest"`);
         const validType = _args.options.type === undefined || (typeof _args.options.type === "string" && ["world", "add-on", "skin-pack"].includes(_args.options.type));
         const validSkinpack = _args.options.skinpack === undefined || (typeof _args.options.skinpack === "boolean");
         const validVibrantVisuals = _args.options.vibrant_visuals === undefined || (typeof _args.options.vibrant_visuals === "boolean");
@@ -150,7 +152,8 @@ async function getProjectBuildData(args: InitCommandData): Promise<ProjectOption
         version: "1.0.0",
     };
 
-    const latestVersion: string = (await ((await fetch("https://raw.githubusercontent.com/Mojang/bedrock-samples/refs/heads/main/version.json")).json())).latest.version
+    // Mojang publishes a four-part release version (1.26.60.5); a format_version keeps only the first three parts.
+    const latestVersion: string = toFormatVersion((await ((await fetch("https://raw.githubusercontent.com/Mojang/bedrock-samples/refs/heads/main/version.json")).json())).latest.version);
 
     if (args.options.name) {
         buildOptions.name = args.options.name;
@@ -186,8 +189,13 @@ async function getProjectBuildData(args: InitCommandData): Promise<ProjectOption
 
         buildOptions.format_version = args.options.format_version;
     } else {
-        let val = prompt(`Please enter the format version of the project [default: ${latestVersion}]:`);
-        if (val === null || val === "") val = latestVersion;
+        let val: string | null;
+        do {
+            val = prompt(`Please enter the format version of the project [default: ${latestVersion}]:`);
+            if (val === null || val.trim() === "") val = latestVersion;
+            val = val.trim();
+            if (!isFormatVersion(val)) Logger.error(`Invalid format version "${val}", expected <major>.<minor>.<patch> such as 1.21.90`);
+        } while (!isFormatVersion(val));
 
         buildOptions.format_version = val;
     }
