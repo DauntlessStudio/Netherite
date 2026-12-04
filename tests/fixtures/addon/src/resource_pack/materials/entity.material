@@ -5,6 +5,9 @@
 		"shared_material": {
 			"+defines": ["ALPHA_TEST"]
 		},
-		"project_material:entity": {}
+		"project_material:entity": {},
+		"test_fixture_keyword_material:entity_alphatest": {
+			"+defines": ["ALPHA_TEST"]
+		}
 	}
 }

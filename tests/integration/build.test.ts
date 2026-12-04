@@ -133,6 +133,13 @@ Deno.test({
                 assertEquals(materials["project_material:entity"], {});
                 assertEquals(materials.shared_material, { "+defines": ["ALPHA_TEST"] });
                 assertEquals(materials["shared_material:entity_alphatest"], undefined);
+                assertEquals(materials["test_fixture_keyword_material:entity_alphatest"], { "+defines": ["ALPHA_TEST"] });
+            });
+
+            await t.step("entity materials have no duplicate keys after keyword replacement", () => {
+                // Parsing keeps only the last of two equal keys, so count them in the raw text.
+                const text = Deno.readTextFileSync(path.join(rp, "materials", "entity.material"));
+                assertEquals(text.match(/"test_fixture_keyword_material:entity_alphatest"/g)?.length, 1, text);
             });
 
             await t.step("the crafting item catalog merges groups and drops duplicate items", () => {

@@ -10,6 +10,7 @@
 - Added `materials/entity.material` as a merged file, with `MinecraftClientMaterial` for adding materials from `*.mod.ts` files. A material defined by both a module and the project uses the project's definition. Material types are open: documented defines, states and settings autocomplete, but undocumented values and properties are accepted.
 - Added `item_catalog/crafting_item_catalog.json` as a merged file, with `MinecraftServerCraftingItemCatalog` for adding items from `*.mod.ts` files. Categories and groups with the same name are combined and duplicate items are dropped.
 - `format_version` in `netherite.config.ts` must be `<major>.<minor>.<patch>` (for example `1.21.90`). Any other value fails the build with an error, and a four-part version such as `1.26.60.5` gets a suggested fix. `netherite init` now drops the fourth part of Mojang's latest version (writing `1.26.60` for `1.26.60.5`), and it rejects an invalid `--format_version` or prompt answer.
+- Fixed merged files (such as `item_texture.json`, `terrain_texture.json` and `entity.material`) writing the same key twice when one source used a keyword (`$NAMESPACE_glow`) and another the resolved value (`my_ns_glow`). Keywords are now replaced before merging.
 ## [1.2.1] - 09/9/2026
 - Fixed issue where the `netherite build --obfuscated` flag wasn't processed.
 - Fixed issue where `netherite package update` did not properfly fetch the package state making it difficult to install the latest package correctly.

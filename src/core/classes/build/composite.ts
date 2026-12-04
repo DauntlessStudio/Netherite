@@ -1,12 +1,27 @@
 import * as path from "@std/path";
-import { deepMerge, JSONCParse, Logger, mergeCraftingItemCatalogs, mergeMaterials, writeTextToDist } from "../../utils/index.ts";
+import { deepMerge, JSONCParse, keywordReplacer, Logger, mergeCraftingItemCatalogs, mergeMaterials, writeTextToDist } from "../../utils/index.ts";
 import { Config } from "../index.ts";
+import type { ProjectOptions } from "../project.ts";
 import type { ClientItemTexture, ClientTerrainTexture, ClientSounds, ClientSoundDefinitions, ClientBlocks, Skins, ClientMaterials, ServerCraftingItemCatalog } from "../../../api/api.ts";
 
 /**
  * Combines two composite inputs. `source` is the later input and wins conflicts.
  */
 export type CompositeMerge<T> = (target: T, source: T) => T;
+
+/**
+ * Applies {@link keywordReplacer} to every key and string value, leaving the input unchanged.
+ */
+function resolveKeywords(value: unknown, options: ProjectOptions): unknown {
+    if (typeof value === "string") return keywordReplacer(value, options);
+    if (Array.isArray(value)) return value.map((item) => resolveKeywords(item, options));
+    if (value && typeof value === "object") {
+        return Object.fromEntries(
+            Object.entries(value).map(([key, item]) => [keywordReplacer(key, options), resolveKeywords(item, options)]),
+        );
+    }
+    return value;
+}
 
 export class CompositeJSON<T extends object> {
     // deno-lint-ignore no-explicit-any
@@ -80,7 +95,12 @@ export class CompositeJSON<T extends object> {
 
     public build(): void {
         if (this.fileMap.size > 0) {
-            const obj = this.fileMap.values().reduce((acc, v) => this.merge(acc, v));
+            // Keywords are resolved before merging, so `$NAMESPACE_glow` from a module and `my_ns_glow` in the project
+            // are recognised as the same key instead of both being written as `my_ns_glow`.
+            const options = Config.Options;
+            const obj = this.fileMap.values()
+                .map((value) => resolveKeywords(value, options) as T)
+                .reduce((acc, v) => this.merge(acc, v));
             writeTextToDist(this.OutPath, JSON.stringify(obj, null, "\t"));
         }
     }
