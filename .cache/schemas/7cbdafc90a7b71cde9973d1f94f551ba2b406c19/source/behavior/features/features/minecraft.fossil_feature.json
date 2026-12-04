@@ -1,0 +1,22 @@
+{
+  "type": "object",
+  "title": "Fossil Feature",
+  "description": "'minecraft:fossil_feature' generates a skeletal structure composed of bone blocks and parametric ore blocks.",
+  "additionalProperties": false,
+  "required": ["description", "ore_block", "max_empty_corners"],
+  "properties": {
+    "description": {
+      "$ref": "../types/description.json"
+    },
+    "ore_block": {
+      "title": "Ore Block",
+      "description": "Reference to the block placed as the ore within the skeletal structure.",
+      "$ref": "../../../general/block/reference.json"
+    },
+    "max_empty_corners": {
+      "title": "Max Empty Corners",
+      "description": "UNDOCUMENTED",
+      "type": "integer"
+    }
+  }
+}

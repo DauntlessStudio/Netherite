@@ -1,0 +1,54 @@
+{
+  "type": "object",
+  "title": "Scatter Feature",
+  "description": "`minecraft:scatter_feature` scatters a feature throughout a chunk. The `x`, `y`, and `z` fields are per-coordinate parameters.\nNote that coordinates represent an offset from the input position, not an absolute position. Coordinates may be a single value, a random distribution, or molang expression that resolves to a numeric value. The `coordinate_eval_order` field is provided for finer control of coordinate resolution (particularly when using the `grid` distribution). `iterations` controls how many individual placements should occur if the `scatter_chance` check succeeds. The `scatter_chance` check happens once, so either all placements will run or none will.\nSucceeds if: At least one feature placement succeeds.\nFails if: All feature placements fail.",
+  "additionalProperties": false,
+  "required": ["description", "places_feature"],
+  "properties": {
+    "description": {
+      "$ref": "../types/description.json"
+    },
+    "places_feature": {
+      "title": "Places Feature",
+      "description": "Named reference of feature to be placed.",
+      "type": "string",
+      "$ref": "../../../general/feature/identifier.json"
+    },
+    "project_input_to_floor": {
+      "title": "Project Input To Floor",
+      "description": "If true, snaps the y-value of the scattered position to the terrain heightmap. If false or unset, y-value is unmodified.",
+      "type": "boolean"
+    },
+    "distribution": {
+      "$ref": "../types/scatter_parameters.json",
+      "description": "The scatter parameters: `iterations`, `scatter_chance`, `coordinate_eval_order`, `x`, `y` and `z`."
+    },
+    "iterations": {
+      "title": "Iterations",
+      "description": "Number of scattered positions to generate.",
+      "$ref": "../../../molang/number.json"
+    },
+    "scatter_chance": {
+      "title": "Scatter Chance",
+      "description": "The chance that the scatter runs at all.",
+      "$ref": "../types/scatter_chance.json"
+    },
+    "coordinate_eval_order": {
+      "title": "Coordinate Eval Order",
+      "description": "The order in which coordinates will be evaluated.",
+      "$ref": "../types/coordinate_eval_order.json"
+    },
+    "x": {
+      "title": "X",
+      "$ref": "../types/coordinate.json"
+    },
+    "y": {
+      "title": "Y",
+      "$ref": "../types/coordinate.json"
+    },
+    "z": {
+      "title": "Z",
+      "$ref": "../types/coordinate.json"
+    }
+  }
+}

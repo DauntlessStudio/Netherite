@@ -1,0 +1,34 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema",
+  "$id": "blockception.minecraft.behavior.feature_rules",
+  "examples": [
+    {
+      "format_version": "1.21.10",
+      "minecraft:feature_rules": {
+        "description": {
+          "identifier": "example:foo",
+          "places_feature": "example:foo_feature"
+        },
+        "conditions": {
+          "placement_pass": "surface_pass",
+          "minecraft:biome_filter": { "test": "has_biome_tag", "value": "overworld" }
+        },
+        "distribution": {
+          "iterations": 1,
+          "x": { "distribution": "uniform", "extent": [0, 15] },
+          "y": "query.heightmap(variable.worldx, variable.worldz)",
+          "z": { "distribution": "uniform", "extent": [0, 15] }
+        }
+      }
+    }
+  ],
+  "type": "object",
+  "title": "Feature Rules",
+  "description": "Each feature rule controls exactly one feature and serves as the root of a chain of feature data.",
+  "required": ["format_version", "minecraft:feature_rules"],
+  "additionalProperties": false,
+  "properties": {
+    "format_version": { "$ref": "../../general/format_version.json" },
+    "minecraft:feature_rules": { "$ref": "./format/minecraft.feature_rules.json" }
+  }
+}

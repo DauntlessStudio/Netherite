@@ -1,0 +1,33 @@
+{
+  "$id": "blockception.minecraft.behavior.entities.minecraft.movement.jump",
+  "type": "object",
+  "title": "Movement Jump",
+  "description": "Move control that causes the mob to jump as it moves with a specified delay between jumps.",
+  "additionalProperties": false,
+  "properties": {
+    "jump_delay": {
+      "$ref": "../../../../general/min_max_float.json",
+      "default": {
+        "min": 0.0,
+        "max": 0.0
+      },
+      "description": "Delay after landing when using the slime move control.",
+      "title": "Jump Delay"
+    },
+    "max_turn": {
+      "type": "number",
+      "default": 30,
+      "description": "The maximum number in degrees the mob can turn per tick.",
+      "title": "Maximum Turn"
+    }
+  },
+  "examples": [
+    {
+      "jump_delay": {
+        "min": 0.0,
+        "max": 0.0
+      },
+      "max_turn": 30
+    }
+  ]
+}
