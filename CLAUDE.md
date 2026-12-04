@@ -1,0 +1,49 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+Netherite (`@coldiron/netherite` on JSR) is a Deno/TypeScript CLI and API for building Minecraft Bedrock projects (worlds, add-ons, skin packs). Users run `netherite init/build/export/...` inside a generated project whose sources live in `src/` and whose output goes to `dist/` (and, via junctions, into Minecraft's `development_behavior_packs` / `development_resource_packs`). The README is the user-facing guide to project layout, `$KEYWORD` replacement, modules, and `*.mod.ts` files.
+
+## Commands
+
+There is no test suite and no lint task; `deno task check` is the main correctness gate.
+
+- `deno task check` — type-check all four entry points (`core`, `cli`, `api`, `cli/install`). Run this after any change.
+- `deno task dev <command> [args]` — run the CLI from source (note: `deno task` runs with cwd = this repo).
+- `deno task install` — install the working tree globally as the `netherite` binary.
+- `deno task test` — `install` and then `init`, which deletes and recreates `../Test` as a sample world project. It is a smoke test, not a unit test.
+- `deno task encode` — regenerate `src/templates/encoded.ts` from the binary/non-`.ts` files under `src/templates/`. Run it after adding or changing any template image or `level.dat`.
+- Release: version is in `deno.json` (`version`); `changelog.md` lists user-visible changes per version. Pushing to `main` publishes to JSR via `.github/workflows/publish.yml`. Work happens on `develop`.
+
+### Testing local changes to `build` / `export`
+
+`netherite build` (and export) does **not** run the global install's code directly. Unless the hidden `--local` flag is passed, it re-invokes `jsr:@coldiron/netherite@<version>/cli` using the version pinned in the *project's* `deno.json` (`src/cli/utils/jsr.ts`, `Config.LocalNetheriteVersion`). To exercise source changes against a project, run from that project's directory with `--local`, e.g. `deno run -A <repo>/src/cli/cli.ts build --local`, or point the project's `@coldiron/netherite` import at the local repo.
+
+## Architecture
+
+Three exported surfaces (see `exports` in `deno.json`):
+
+- **`src/cli/`** — `cli.ts` imports `commands/index.ts`, whose side-effect imports each construct a `Command` and `.register()` it. `command.ts` is a small custom parser on top of `@std/cli/parse-args`; nested commands (`new`, `package`) use `addSubCommand`. Each command defines `validateArgs` and `action`.
+- **`src/core/`** — build engine, shared by the CLI. `classes/project.ts` (`Project.build`) is the pipeline: ingest config → clear `dist` → create junctions → `Module.build` → `Static.build` → `Script.build` (esbuild, `main.ts` entry, optional minify/obfuscate) → `Language.build` → `CompositeJSON.build` → `Manifest.build`. Each stage in `classes/build/` also supports `--watch` and has an `endWatch` used by `Project.rebuild`. `Config` (`classes/config.ts`) is a static singleton holding project options and resolved paths (`Config.Paths.bp/rp`, `MojangDirectory`, etc.).
+- **`src/api/`** — what users import in `netherite.config.ts` and `*.mod.ts` files. `types/` are Bedrock JSON schemas as TS types; `classes/` are `MinecraftWriteable` subclasses (`MinecraftServerEntity`, `MinecraftClientLanguage`, …).
+
+### Module daemon (`*.mod.ts` and `netherite.config.ts` execution)
+
+Both the project config and every `*.mod.ts` file are executed in a separate long-lived Deno process, not imported by the CLI. `ModuleManager` (`core/classes/build/worker.ts`) picks a free localhost port, spawns `deno run` with the *project's* `deno.json` and a base64 data-URL script built from `ModuleWriter.toString()`, then POSTs `{script, options}` to it (with retries while it starts listening). Inside the daemon, constructing any `MinecraftWriteable` calls `ModuleWriter.register`; after the script is imported (cache-busted with `?t=`), each writeable's `generate()` returns `{endpoint, response}` with the file bytes as a `number[]`.
+
+Consequences:
+- `ModuleWriter` is stringified, so it must be self-contained: no references to imports or other module-scope symbols.
+- Always call `ModuleManager.shutdown()` when done (the CLI does it in `finally`), or the process hangs.
+- `Module.process` maps endpoints: `BP`/`RP` prefixes → pack roots, `$PATH` → `<studio>/<pack>`. Endpoints that match a key in `composites` are merged into composite JSON; the endpoint `"language"` feeds `Language`; everything else is written straight to `dist`.
+
+### Merging and keywords
+
+- `CompositeJSON` (`build/composite.ts`) merges `terrain_texture`, `item_texture`, `sounds`, `sound_definitions`, `blocks`, and `skins` JSON from the main project, modules, and mod output. The main project's entries win over modules'. `Language` does the same for `.lang` files and generates `languages.json`.
+- `$FORMATVERSION`, `$NAMESPACE`, `$PATH`, etc. are replaced by `keywordReplacer` (`core/utils/text.ts`), which `core/utils/fileIO.ts` applies to file contents and paths as files are written to `dist`. `MinecraftWriteable.encode` additionally replaces `IDENTIFIER`/`SHORTNAME` and unwraps `"__FLOAT__1.0"` strings into numeric literals, which lets floats like `1.0` keep their decimal point in output JSON.
+- `manifest.json` files are always generated (`build/manifest.ts`). Script module versions come from the project's `deno.json`.
+
+### Templates
+
+`src/templates/` contains what `netherite init` writes. Each file builds a `TemplateFile` (`template.ts`) with optional `conditions`, and `TemplateFile.write()` writes them all. Text templates are `.ts` modules. Binary assets are read from `encoded.ts`, so the raw files only matter as inputs to `deno task encode`.

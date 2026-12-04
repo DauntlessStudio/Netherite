@@ -115,7 +115,10 @@ export class Module {
 
             // Prepare composites for writing
             const modifiedComposites = new Set<keyof typeof composites>();
-            let langDirty = false;
+
+            // Clear previous lang entries from this file once, so multiple lang writeables in the same file are additive
+            let langDirty = cachedFiles.includes("language");
+            Language.deleteLangData(filepath);
 
             // Iterate through responses
             for (const { endpoint, response } of result) {
@@ -146,12 +149,14 @@ export class Module {
                 if (cachedFiles.includes(entry.outputPath)) {
                     cachedFiles.splice(cachedFiles.indexOf(entry.outputPath), 1);
                 }
-                if (langDirty) {
-                    Language.buildFromVirtual();
-                }
 
                 // Broadcast warnings from modules
                 response.warnings?.forEach(warning => Logger.warn(`Warning in ${filepath}: ${warning}`));
+            }
+
+            // Update lang files
+            if (langDirty) {
+                Language.buildFromVirtual();
             }
 
             // Update composite files
@@ -162,8 +167,12 @@ export class Module {
 
             // Delete cached files
             for (const cachedFile of cachedFiles) {
-                Deno.removeSync(cachedFile);
                 this.filemap.get(filepath)?.delete(cachedFile);
+
+                // Lang data is virtual and was already cleared above
+                if (cachedFile === "language") continue;
+
+                Deno.removeSync(cachedFile);
                 if (!silent) Logger.log(`[${Logger.Colors.red("remove")}] ${path.resolve(cachedFile)}`);
 
                 // TODO: handled removed composite entries?

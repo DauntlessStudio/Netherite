@@ -16,10 +16,14 @@ export class Static {
     private static readonly modulePath = path.join(Deno.cwd(), "src/modules");
     private static endWatchCallback: () => void;
 
+    /**
+     * Files with special watch handling. Matched in insertion order and only the first match is called,
+     * so more specific patterns (e.g. `*.mod.ts` inside `scripts/`) must come first.
+     */
     private static readonly specialFiles: Map<string, (filepath: string, event: Deno.FsEvent["kind"]) => void> = new Map([
-        ["**/*.lang", Language.watch.bind(Language)],
-        ["**/scripts/**/*.ts", Script.watch.bind(Script)],
+        ["**/*.lang", (filepath: string, event: Deno.FsEvent["kind"]) => Static.watchLang(filepath, event)],
         ["**/*.mod.ts", Module.watch.bind(Module)],
+        ["**/scripts/**/*.ts", Script.watch.bind(Script)],
         ...CompositeJSON.watchMap()
     ]);
 
@@ -74,6 +78,7 @@ export class Static {
 
     private static async processBehaviorPath(src: string): Promise<void> {
         try {
+            Language.registerBehaviorTextsDir(path.join(src, "texts"));
             await sendToDist(src, Config.Paths.bp.root, ["**/behavior_pack/scripts/", "**/*.ts"]);
         } catch (error) {
             Logger.error(String(error));
@@ -181,6 +186,39 @@ export class Static {
             }
         }
 
+        this.syncStatic(src, stat);
+    }
+
+    /**
+     * Routes `.lang` file events. Resource pack lang files are merged by {@link Language}, all others are copied as-is.
+     * @param src The lang filepath.
+     * @param event The event type that was generated.
+     */
+    private static watchLang(src: string, event: Deno.FsEvent["kind"]): void {
+        const absolute = path.resolve(src);
+
+        if (absolute.startsWith(this.resourcePath) || this.isInModuleDirectory(absolute, "rp")) {
+            Language.watch(src, event);
+            return;
+        }
+
+        let stat: Deno.FileInfo | null = null;
+        try {
+            stat = Deno.statSync(src);
+        } catch (_error) {
+            // File doesn't exist
+        }
+
+        this.syncStatic(src, stat);
+        Language.buildBehaviorLanguages();
+    }
+
+    /**
+     * Copies or removes a file in the dist to match its source.
+     * @param src The source filepath.
+     * @param stat The source file's info, or null if it was removed.
+     */
+    private static syncStatic(src: string, stat: Deno.FileInfo | null): void {
         const dest = this.getDistFromPath(src);
         if (!dest) return;
 
