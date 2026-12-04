@@ -15,6 +15,22 @@ function getContext(): ProjectContext {
 }
 
 /**
+ * The shape of {@link Context}.
+ */
+export interface ProjectContextReader {
+    /** The options from `netherite.config.ts`, plus the build environment. */
+    readonly options: Readonly<ProjectOptions>;
+    /** True when the build was run with `--beta`. */
+    readonly beta: boolean;
+    /** The `@minecraft/*` modules from `deno.json` that Netherite lists in the behavior pack manifest. */
+    readonly scriptDependencies: readonly Readonly<ScriptDependency>[];
+    /** The deterministic UUID Netherite generates for a manifest header or module. */
+    uuid(category: UUIDCategory): string;
+    /** A mutable copy of the manifest Netherite would generate for a pack, or undefined if the project has no such pack. */
+    defaultManifest(pack: ManifestPack): Manifest | undefined;
+}
+
+/**
  * Read-only data about the project being built, available in `*.mod.ts` files.
  *
  * @example
@@ -25,7 +41,7 @@ function getContext(): ProjectContext {
  * const bpUUID = netherite.Context.uuid("behavior");
  * ```
  */
-export const Context = {
+export const Context: ProjectContextReader = {
     /** The options from `netherite.config.ts`, plus the build environment. */
     get options(): Readonly<ProjectOptions> {
         return getContext().options;
@@ -53,4 +69,4 @@ export const Context = {
         const manifest = getContext().defaultManifests[pack];
         return manifest ? structuredClone(manifest) : undefined;
     },
-} as const;
+};
