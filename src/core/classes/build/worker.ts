@@ -10,6 +10,8 @@ export interface WriteableResponse<T> {
 export class ModuleManager {
     private static daemon?: Deno.ChildProcess;
     private static port: number = 0;
+    /** Set when the current daemon exits on its own, e.g. because it could not bind its port. */
+    private static daemonExit?: Deno.CommandStatus;
 
     /**
      * Spawns the daemon process with the ability to read and write output via stdin and stdout.
@@ -17,7 +19,12 @@ export class ModuleManager {
     private static startup(): void {
         if (this.daemon) return;
 
-        Deno.serve({hostname: "localhost", port: 0, onListen: ({port}) => {this.port = port}}, () => new Response()).shutdown();
+        // Reserve a free port, then release it for the daemon. Deno.listen + close() frees the port synchronously;
+        // a Deno.serve(...).shutdown() probe frees it asynchronously, and on Linux the daemon then failed to bind
+        // it with AddrInUse.
+        const probe = Deno.listen({hostname: "localhost", port: 0});
+        this.port = (probe.addr as Deno.NetAddr).port;
+        probe.close();
 
         const task = new Deno.Command("deno", {
             args: [
@@ -35,6 +42,11 @@ export class ModuleManager {
         }).spawn();
 
         this.daemon = task;
+        this.daemonExit = undefined;
+        task.status.then((status) => {
+            // Ignore exits caused by shutdown(), which clears the daemon first.
+            if (this.daemon === task) this.daemonExit = status;
+        });
     }
 
     /**
@@ -69,6 +81,12 @@ export class ModuleManager {
                 });
                 break;
             } catch (error) {
+                if (this.daemonExit) {
+                    const code = this.daemonExit.code;
+                    this.daemon = undefined;
+                    this.daemonExit = undefined;
+                    throw new Error(`The module daemon exited (code ${code}) before it could process "${script}". See the error above.`);
+                }
                 if (attempt >= 100) throw error;
                 await new Promise((resolve) => setTimeout(resolve, 100));
             }

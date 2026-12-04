@@ -7,9 +7,15 @@
     "encode": "deno run -A src/templates/encode.ts",
     "init": "cd .. && rm -rf Test && netherite init --name 'Test' --author 'Caleb Coldiron' --namespace 'cld_test' --format_version 'latest' --type 'world' --skinpack --vibrant_visuals --no-publish",
     "install": "deno install -f -g -c deno.json --name netherite --allow-import --allow-read --allow-write --allow-run --allow-env --allow-net=localhost,jsr.io,raw.githubusercontent.com src/cli/cli.ts",
-    "test": "deno task install && deno task init"
+    "test": "deno test -A tests/unit",
+    "test:integration": "deno test -A tests/integration",
+    "test:all": "deno test -A tests",
+    "smoke": "deno task install && deno task init"
   },
   "license": "MIT",
+  "publish": {
+    "exclude": ["tests/", ".github/"]
+  },
   "exports": {
     "./install": "./src/cli/install.ts",
     "./cli": "./src/cli/cli.ts",

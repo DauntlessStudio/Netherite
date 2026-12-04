@@ -8,12 +8,16 @@ Netherite (`@coldiron/netherite` on JSR) is a Deno/TypeScript CLI and API for bu
 
 ## Commands
 
-There is no test suite and no lint task; `deno task check` is the main correctness gate.
+There is no lint task. `deno task check` plus `deno task test` are the correctness gates, and CI (`.github/workflows/test.yml`) runs both plus the integration tests.
 
 - `deno task check` — type-check all four entry points (`core`, `cli`, `api`, `cli/install`). Run this after any change.
+- `deno task test` — unit tests in `tests/unit/` (`Deno.test` + `@std/assert`). Run a single file with `deno test -A tests/unit/text.test.ts`.
+- `deno task test:integration` — builds fixture projects from `tests/fixtures/` in a temp dir and asserts on `dist`. `tests/helpers/build_runner.ts` is spawned with the temp dir as cwd (several build classes capture `Deno.cwd()` at import time) and passes `ignoreSymlinks` so nothing is written to the Minecraft directory. The temp project's `deno.json` maps `@coldiron/netherite/api` to this repo. `deno task test:all` runs both.
 - `deno task dev <command> [args]` — run the CLI from source (note: `deno task` runs with cwd = this repo).
 - `deno task install` — install the working tree globally as the `netherite` binary.
-- `deno task test` — `install` and then `init`, which deletes and recreates `../Test` as a sample world project. It is a smoke test, not a unit test.
+- `deno task smoke` — `install` and then `init`, which deletes and recreates `../Test` as a sample world project.
+
+Testing notes: tests that touch `Config` must call `useTestOptions()` (`tests/helpers/options.ts`) first, because `Config.Options` exits the process when unset. Use `withTempCwd()` for anything that writes to `dist`. Import core classes through `src/core/classes/index.ts`; importing `build/composite.ts` directly first hits a circular-import initialization error. `tests/` is excluded from `deno publish`.
 - `deno task encode` — regenerate `src/templates/encoded.ts` from the binary/non-`.ts` files under `src/templates/`. Run it after adding or changing any template image or `level.dat`.
 - Release: version is in `deno.json` (`version`); `changelog.md` lists user-visible changes per version. Pushing to `main` publishes to JSR via `.github/workflows/publish.yml`. Work happens on `develop`.
 
