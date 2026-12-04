@@ -318,3 +318,6 @@ for (let index = 0; index < 1000; index++) {
 ```
 
 And after running `netherite build`, just like that you've got an entity with 1000 variants!
+
+## Acknowledgements
+Netherite's Bedrock file types are generated from the community-maintained [Minecraft Bedrock JSON schemas](https://github.com/Blockception/Minecraft-bedrock-json-schemas) by Blockception, used under the [BSD-3-Clause license](https://github.com/Blockception/Minecraft-bedrock-json-schemas/blob/main/LICENSE). Their descriptions originate from Microsoft's [Minecraft Creator documentation](https://github.com/MicrosoftDocs/minecraft-creator) (CC-BY-4.0 / MIT). The exact source commit is recorded at the top of each file in `src/api/types/generated/`.

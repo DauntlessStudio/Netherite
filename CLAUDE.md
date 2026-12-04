@@ -18,6 +18,7 @@ There is no lint task. `deno task check` plus `deno task test` are the correctne
 - `deno task smoke` — `install` and then `init`, which deletes and recreates `../Test` as a sample world project.
 
 Testing notes: tests that touch `Config` must call `useTestOptions()` (`tests/helpers/options.ts`) first, because `Config.Options` exits the process when unset. Use `withTempCwd()` for anything that writes to `dist`. Import core classes through `src/core/classes/index.ts`; importing `build/composite.ts` directly first hits a circular-import initialization error. `tests/` is excluded from `deno publish`.
+- `deno task schemas` — regenerate `src/api/types/generated/` from the Blockception community schemas at the commit pinned in `scripts/schemas/config.json`. `--ref <sha|main>` re-pins first; `--check` fails if the committed output is stale (CI runs this). Downloads are cached in `.cache/schemas/<sha>/` (gitignored). Never hand-edit generated files: fix the input in `config.json` (`targets`, `overrides`) or the transforms in `scripts/schemas/bundle.ts`.
 - `deno task encode` — regenerate `src/templates/encoded.ts` from the binary/non-`.ts` files under `src/templates/`. Run it after adding or changing any template image or `level.dat`.
 - Release: version is in `deno.json` (`version`); `changelog.md` lists user-visible changes per version. Pushing to `main` publishes to JSR via `.github/workflows/publish.yml`. Work happens on `develop`.
 
@@ -32,6 +33,10 @@ Three exported surfaces (see `exports` in `deno.json`):
 - **`src/cli/`** — `cli.ts` imports `commands/index.ts`, whose side-effect imports each construct a `Command` and `.register()` it. `command.ts` is a small custom parser on top of `@std/cli/parse-args`; nested commands (`new`, `package`) use `addSubCommand`. Each command defines `validateArgs` and `action`.
 - **`src/core/`** — build engine, shared by the CLI. `classes/project.ts` (`Project.build`) is the pipeline: ingest config → clear `dist` → create junctions → `Module.build` → `Static.build` → `Script.build` (esbuild, `main.ts` entry, optional minify/obfuscate) → `Language.build` → `CompositeJSON.build` → `Manifest.build`. Each stage in `classes/build/` also supports `--watch` and has an `endWatch` used by `Project.rebuild`. `Config` (`classes/config.ts`) is a static singleton holding project options and resolved paths (`Config.Paths.bp/rp`, `MojangDirectory`, etc.).
 - **`src/api/`** — what users import in `netherite.config.ts` and `*.mod.ts` files. `types/` are Bedrock JSON schemas as TS types; `classes/` are `MinecraftWriteable` subclasses (`MinecraftServerEntity`, `MinecraftClientLanguage`, …).
+
+### Generated types
+
+`src/api/types/generated/` is produced by `deno task schemas` and exported as namespaces from `generated/index.ts` (`Generated.Particle.Particle`), because helper type names repeat between files. The hand-written files in `src/api/types/` are being migrated to thin aliases over the generated types one file at a time (`manifest.ts` is done); keep their exported names stable so API classes and users don't break, and put Netherite-specific widening (`$NAMESPACE` identifiers, `"__FLOAT__"` values) in the alias layer, never in generated files. `scripts/schemas/bundle.ts` merges the multi-file source schemas into one schema per target before `json-schema-to-typescript` runs: each referenced file becomes one definition, `if`/`then` becomes `anyOf`, validation-only `oneOf`s on primitives collapse, and properties mixed with `patternProperties` get a union index signature (avoids TS2411).
 
 ### Module daemon (`*.mod.ts` and `netherite.config.ts` execution)
 

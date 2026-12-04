@@ -4,6 +4,8 @@
 - The behavior pack manifest now includes every native `@minecraft/*` script module in `deno.json` (such as `@minecraft/server-gametest` and `@minecraft/debug-utilities`), not only `@minecraft/server` and `@minecraft/server-ui`. A missing `@minecraft/server` import no longer fails the build.
 - Added `MinecraftServerManifest` and `MinecraftClientManifest` classes for writing manifests from `*.mod.ts` files, with `fromDefault()` to start from the generated manifest.
 - Added the read-only `Context` API for `*.mod.ts` files, exposing project options, the `--beta` state, manifest UUIDs, script dependencies and the default manifests.
+- Bedrock file types can now be generated from the community schemas at https://github.com/Blockception/Minecraft-bedrock-json-schemas with `deno task schemas`, covering manifests, items, blocks, entities, recipes, loot and trade tables, particles, materials, the crafting item catalog and the client resource files.
+- `Manifest` is now generated from the community schema and covers manifest format versions 1, 2 and 3 (`ManifestV1`, `ManifestV2`, `ManifestV3`). Manifest versions are typed as `[major, minor, patch]` tuples, and an invalid `format_version` in `netherite.config.ts` now fails the build with a clear error.
 ## [1.2.1] - 09/9/2026
 - Fixed issue where the `netherite build --obfuscated` flag wasn't processed.
 - Fixed issue where `netherite package update` did not properfly fetch the package state making it difficult to install the latest package correctly.

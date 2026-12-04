@@ -90,20 +90,30 @@ export class Project {
             Deno.exit(1);
         }
 
-        emptyDirectorySync(path.join(Deno.cwd(), "dist"));
-        
-        if (Config.Options.type !== "skin-pack") {
-            if (options?.ignoreSymlinks !== true) this.createSymlinks(options?.environment ?? "development");
-            emptyDirectorySync(Config.Paths.bp.root);
-            emptyDirectorySync(Config.Paths.rp.root);
-        }
+        try {
+            emptyDirectorySync(path.join(Deno.cwd(), "dist"));
 
-        await Module.build();
-        await Static.build(options?.watch);
-        await Script.build(options?.watch);
-        Language.build();
-        CompositeJSON.build();
-        await Manifest.build();
+            if (Config.Options.type !== "skin-pack") {
+                if (options?.ignoreSymlinks !== true) this.createSymlinks(options?.environment ?? "development");
+                emptyDirectorySync(Config.Paths.bp.root);
+                emptyDirectorySync(Config.Paths.rp.root);
+            }
+
+            await Module.build();
+            await Static.build(options?.watch);
+            await Script.build(options?.watch);
+            Language.build();
+            CompositeJSON.build();
+            await Manifest.build();
+        } catch (error) {
+            // Stop the spinner before logging: while it spins, Logger holds messages until it stops, so an error
+            // thrown past this point used to be held and lost when the process exited.
+            if (options?.silent !== true) Logger.Spinner.fail("Build Failed");
+            Logger.error(error instanceof Error ? error.message : String(error));
+            if (error instanceof Error && error.stack) Logger.log(error.stack, true);
+            ModuleManager.shutdown();
+            Deno.exit(1);
+        }
 
         if (!options?.watch) ModuleManager.shutdown();
         if (options?.silent !== true) Logger.Spinner.succeed(`Project built in ${((Date.now() - cachedTime) / 1000).toFixed(2)}s`);

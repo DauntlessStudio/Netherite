@@ -26,6 +26,9 @@ jobs:
           deno-version: v2.x
       - name: Type check
         run: deno task check
+      - name: Generated schema types are up to date
+        if: matrix.os == 'ubuntu-latest'
+        run: deno task schemas --check
       - name: Unit tests
         run: deno task test
       - name: Integration tests

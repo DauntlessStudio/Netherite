@@ -101,7 +101,7 @@ export class Manifest {
         return result.dependencies;
     }
 
-    private static behaviorManifest(options: ProjectOptions, uuids: Record<UUIDCategory, string>, scriptDependencies: ScriptDependency[]): types.Manifest {
+    private static behaviorManifest(options: ProjectOptions, uuids: Record<UUIDCategory, string>, scriptDependencies: ScriptDependency[]): types.ManifestV2 {
         return {
             format_version: 2,
             header: {
@@ -110,7 +110,7 @@ export class Manifest {
                 uuid: uuids.behavior,
                 pack_scope: options.type === "add-on" ? "world" : undefined,
                 version: [1, 0, 0],
-                min_engine_version: options.format_version.split(".").map(Number),
+                min_engine_version: this.engineVersion(options.format_version),
             },
             modules: [
                 {
@@ -138,7 +138,7 @@ export class Manifest {
         };
     }
 
-    private static resourceManifest(options: ProjectOptions, uuids: Record<UUIDCategory, string>): types.Manifest {
+    private static resourceManifest(options: ProjectOptions, uuids: Record<UUIDCategory, string>): types.ManifestV2 {
         return {
             format_version: 2,
             header: {
@@ -147,7 +147,7 @@ export class Manifest {
                 uuid: uuids.resource,
                 pack_scope: options.type === "add-on" ? "world" : undefined,
                 version: [1, 0, 0],
-                min_engine_version: options.format_version.split(".").map(Number),
+                min_engine_version: this.engineVersion(options.format_version),
             },
             modules: [
                 {
@@ -167,7 +167,7 @@ export class Manifest {
         };
     }
 
-    private static worldManifest(options: ProjectOptions, uuids: Record<UUIDCategory, string>): types.Manifest {
+    private static worldManifest(options: ProjectOptions, uuids: Record<UUIDCategory, string>): types.ManifestV2 {
         return {
             format_version: 2,
             header: {
@@ -176,7 +176,7 @@ export class Manifest {
                 uuid: uuids.world,
                 lock_template_options: true,
                 version: [1, 0, 0],
-                base_game_version: options.format_version.split(".").map(Number),
+                base_game_version: this.engineVersion(options.format_version),
             },
             modules: [
                 {
@@ -191,7 +191,7 @@ export class Manifest {
         };
     }
 
-    private static skinManifest(uuids: Record<UUIDCategory, string>): types.Manifest {
+    private static skinManifest(uuids: Record<UUIDCategory, string>): types.ManifestV1 {
         return {
             format_version: 1,
             header: {
@@ -207,6 +207,21 @@ export class Manifest {
                 },
             ],
         };
+    }
+
+    /**
+     * Converts a format version such as `1.21.90` into the `[major, minor, patch]` tuple manifests use.
+     * A fourth build segment, as in Mojang's release versions (`1.26.60.5`, which `netherite init` writes for
+     * `latest`), is accepted and dropped.
+     */
+    public static engineVersion(formatVersion: string): types.ManifestVersion {
+        const parts = formatVersion.split(".").map(Number);
+
+        if (parts.length < 3 || parts.length > 4 || parts.some((part) => !Number.isInteger(part) || part < 0)) {
+            throw new Error(`Invalid format_version "${formatVersion}", expected <major>.<minor>.<patch> such as 1.21.90`);
+        }
+
+        return [parts[0], parts[1], parts[2]];
     }
 
     private static manifestPath(pack: ManifestPack): string {
