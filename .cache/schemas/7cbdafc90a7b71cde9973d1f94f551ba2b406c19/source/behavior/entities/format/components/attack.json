@@ -1,0 +1,46 @@
+{
+  "$id": "blockception.minecraft.behavior.entities.minecraft.attack",
+  "type": "object",
+  "additionalProperties": false,
+  "title": "Attack",
+  "description": "Defines an entity's melee attack and any additional effects on it.",
+  "required": ["damage"],
+  "properties": {
+    "damage": {
+      "title": "Damage",
+      "oneOf": [
+        { "type": "number" },
+        { "$ref": "../../../../general/min_max_float.json" }
+      ],
+      "description": "Range of the random amount of damage the melee attack deals. A negative value can heal the entity instead of hurting it."
+    },
+    "effect_name": {
+      "type": "string",
+      "$ref": "../../../../general/vanilla/effect.json",
+      "description": "Identifier of the status ailment to apply to an entity attacked by this entity's melee attack.",
+      "title": "Effect Name"
+    },
+    "effect_duration": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "default": 1,
+          "minimum": 0
+        },
+        {
+          "const": "infinite"
+        }
+      ],
+      "description": "Duration in seconds of the status ailment applied to the damaged entity.",
+      "title": "Effect Duration"
+    },
+    "effect_amplifier": {
+      "title": "Effect Amplifier",
+      "description": "Amplifier level (potion tier) of the status ailment applied to the damaged entity. Higher values increase the strength of the effect.",
+      "type": "integer", 
+      "minimum": 0,
+      "default": 0
+    }
+  },
+  "examples": [{ "damage": 1 }, { "damage": 1, "effect_name": "example", "effect_duration": 1 }]
+}
