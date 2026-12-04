@@ -1,4 +1,9 @@
 # Changelog
+## [Unreleased]
+- Added `--beta` flag to `netherite build` and `netherite export`. `@minecraft/*` script modules with a `-beta` version in `deno.json` are only added to the manifest when it is passed; otherwise they are skipped with a warning.
+- The behavior pack manifest now includes every native `@minecraft/*` script module in `deno.json` (such as `@minecraft/server-gametest` and `@minecraft/debug-utilities`), not only `@minecraft/server` and `@minecraft/server-ui`. A missing `@minecraft/server` import no longer fails the build.
+- Added `MinecraftServerManifest` and `MinecraftClientManifest` classes for writing manifests from `*.mod.ts` files, with `fromDefault()` to start from the generated manifest.
+- Added the read-only `Context` API for `*.mod.ts` files, exposing project options, the `--beta` state, manifest UUIDs, script dependencies and the default manifests.
 ## [1.2.1] - 09/9/2026
 - Fixed issue where the `netherite build --obfuscated` flag wasn't processed.
 - Fixed issue where `netherite package update` did not properfly fetch the package state making it difficult to install the latest package correctly.

@@ -3,7 +3,7 @@ import { Command, type CommandData } from "../command.ts";
 import { Project } from "../../core/classes/project.ts";
 import { abortOnKeypress, Logger } from "../../core/utils/index.ts";
 import { runCached } from "../utils/jsr.ts";
-import { Script } from "../../core/core.ts";
+import { Config, Script } from "../../core/core.ts";
 
 interface BuildCommandData extends CommandData {
     options: {
@@ -13,6 +13,7 @@ interface BuildCommandData extends CommandData {
         all?: string;
         local?: string;
         obfuscate?: boolean;
+        beta?: boolean;
     }
 }
 
@@ -20,7 +21,7 @@ export default new Command<BuildCommandData>({
     name: "build",
     usage: {
         description: "Builds the project",
-        usage: "[--watch --silent --verbose --obfuscate --all <directory>]",
+        usage: "[--watch --silent --verbose --obfuscate --beta --all <directory>]",
         flags: {
             "watch": {
                 type: "boolean",
@@ -42,6 +43,11 @@ export default new Command<BuildCommandData>({
                 description: "Minifies and fragments output code",
                 optional: true,
             },
+            "beta": {
+                type: "boolean",
+                description: "Include -beta @minecraft/* script modules from deno.json in the manifest. Without it they are skipped with a warning",
+                optional: true,
+            },
             "all": {
                 type: "string",
                 description: "Build all projects in the specified directory",
@@ -50,7 +56,7 @@ export default new Command<BuildCommandData>({
         },
     },
     parse: {
-        boolean: ["watch", "silent", "local", "verbose", "obfuscate"],
+        boolean: ["watch", "silent", "local", "verbose", "obfuscate", "beta"],
         string: ["all"],
         alias: {
             watch: "w",
@@ -67,7 +73,8 @@ export default new Command<BuildCommandData>({
         const localValid = _args.options.local === undefined || typeof _args.options.local === "boolean";
         const verboseValid = _args.options.verbose === undefined || typeof _args.options.verbose === "boolean";
         const obfuscateValid = _args.options.obfuscate === undefined || typeof _args.options.obfuscate === "boolean";
-        return watchValid && silentValid && allValid && localValid && verboseValid && obfuscateValid;
+        const betaValid = _args.options.beta === undefined || typeof _args.options.beta === "boolean";
+        return watchValid && silentValid && allValid && localValid && verboseValid && obfuscateValid && betaValid;
     },
     async action(_args) {
         // The build command delegates to the installed version of Netherite, passing the hidden --local flag.
@@ -78,6 +85,7 @@ export default new Command<BuildCommandData>({
 
         if (!_args.options.all) {
             Script.minify = _args.options.obfuscate ?? false;
+            Config.Beta = _args.options.beta ?? false;
 
             if (_args.options.verbose) {
                 Logger.Verbose = true;
@@ -90,6 +98,7 @@ export default new Command<BuildCommandData>({
             const args = ["build"];
             if (_args.options.watch) args.push("--watch");
             if (_args.options.silent) args.push("--silent");
+            if (_args.options.beta) args.push("--beta");
 
             const abortCallbacks: (() => void)[] = [];
 

@@ -82,6 +82,7 @@ export class Project {
         if (options?.silent !== true) Logger.Spinner.start("Building Project...");
 
         try {
+            Manifest.reset();
             await Config.ingestConfig(options?.environment);
         } catch (error) {
             if (options?.silent !== true) Logger.Spinner.fail("Build Failed");

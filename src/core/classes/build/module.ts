@@ -1,6 +1,6 @@
 import * as path from "@std/path";
 import { writeBufferToDist } from "../../utils/fileIO.ts";
-import { ModuleManager, type WriteableModule, type ProjectOptions, composites, Language } from "../index.ts";
+import { ModuleManager, type WriteableModule, composites, Language, Manifest, type ProjectContext } from "../index.ts";
 import { Config } from "../config.ts";
 import { Logger } from "../../utils/index.ts";
 
@@ -22,7 +22,7 @@ export interface ModuleResponse {
     warnings?: string[];
 }
 
-export interface ModuleWriteable extends WriteableModule<ProjectOptions, ModuleResponse> {}
+export interface ModuleWriteable extends WriteableModule<ProjectContext, ModuleResponse> {}
 
 interface WriteData {
     outputPath: string;
@@ -102,7 +102,7 @@ export class Module {
 
         try {
             // Run module file
-            const result = await ModuleManager.run<ModuleResponse>(filepath, Config.Options);
+            const result = await ModuleManager.run<ModuleResponse>(filepath, await Manifest.Context);
             if (!silent) Logger.log(`[${Logger.Colors.brightGreen("mode write")}] ${filepath}`);
 
             // Create new filemap entry if needed

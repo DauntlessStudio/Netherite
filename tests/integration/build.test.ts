@@ -29,18 +29,23 @@ function prepareFixture(name: string, extraImports: Record<string, string> = {})
     return dir;
 }
 
-async function buildFixture(dir: string): Promise<void> {
+/** Builds the fixture in `dir` and returns the combined stdout and stderr. */
+async function buildFixture(dir: string, flags: string[] = []): Promise<string> {
     const output = await new Deno.Command(Deno.execPath(), {
-        args: ["run", "-A", "--config", path.join(repoRoot, "deno.json"), path.join(repoRoot, "tests", "helpers", "build_runner.ts")],
+        args: ["run", "-A", "--config", path.join(repoRoot, "deno.json"), path.join(repoRoot, "tests", "helpers", "build_runner.ts"), ...flags],
         cwd: dir,
         stdout: "piped",
         stderr: "piped",
     }).output();
 
+    const decoder = new TextDecoder();
+    const log = `${decoder.decode(output.stdout)}\n${decoder.decode(output.stderr)}`;
+
     if (!output.success) {
-        const decoder = new TextDecoder();
-        throw new Error(`Build failed (code ${output.code})\n${decoder.decode(output.stdout)}\n${decoder.decode(output.stderr)}`);
+        throw new Error(`Build failed (code ${output.code})\n${log}`);
     }
+
+    return log;
 }
 
 function readJson(file: string) {
@@ -118,6 +123,104 @@ Deno.test({
                 const first = readJson(path.join(bp, "manifest.json")).header.uuid;
                 await buildFixture(dir);
                 assertEquals(readJson(path.join(bp, "manifest.json")).header.uuid, first);
+            });
+        } finally {
+            await Deno.remove(dir, { recursive: true });
+        }
+    },
+});
+
+const BETA_IMPORTS = {
+    "@minecraft/server-gametest": "npm:@minecraft/server-gametest@1.0.0-beta.1.21.90-stable",
+    "@minecraft/math": "npm:@minecraft/math@^2.2.0",
+};
+
+type Dependency = { uuid?: string; module_name?: string; version: string | number[] };
+
+function bpManifestPath(dir: string): string {
+    return path.join(dir, "dist", "Content", "behavior_packs", "fixture_bp", "manifest.json");
+}
+
+function rpManifestPath(dir: string): string {
+    return path.join(dir, "dist", "Content", "resource_packs", "fixture_rp", "manifest.json");
+}
+
+Deno.test({
+    name: "build: beta script modules are skipped without --beta and included with it",
+    sanitizeOps: false,
+    sanitizeResources: false,
+    fn: async (t) => {
+        const dir = prepareFixture("addon", BETA_IMPORTS);
+
+        try {
+            await t.step("without --beta the module is skipped with a warning", async () => {
+                const log = await buildFixture(dir);
+                const deps: Dependency[] = readJson(bpManifestPath(dir)).dependencies;
+
+                assertEquals(deps.some((d) => d.module_name === "@minecraft/server-gametest"), false);
+                assert(log.includes("Skipped beta script modules"), log);
+                assert(log.includes("@minecraft/server-gametest@1.0.0-beta"), log);
+            });
+
+            await t.step("with --beta the module is included", async () => {
+                const log = await buildFixture(dir, ["--beta"]);
+                const deps: Dependency[] = readJson(bpManifestPath(dir)).dependencies;
+
+                assertEquals(deps.find((d) => d.module_name === "@minecraft/server-gametest")?.version, "1.0.0-beta");
+                assertEquals(log.includes("Skipped beta script modules"), false);
+            });
+
+            await t.step("non-native @minecraft libraries are never dependencies", () => {
+                const deps: Dependency[] = readJson(bpManifestPath(dir)).dependencies;
+                assertEquals(deps.some((d) => d.module_name === "@minecraft/math"), false);
+            });
+        } finally {
+            await Deno.remove(dir, { recursive: true });
+        }
+    },
+});
+
+Deno.test({
+    name: "build: project-provided manifests replace generated ones",
+    sanitizeOps: false,
+    sanitizeResources: false,
+    fn: async (t) => {
+        const dir = prepareFixture("addon");
+
+        try {
+            // A mod file builds the BP manifest from the default via the read-only context.
+            Deno.writeTextFileSync(path.join(dir, "src", "behavior_pack", "manifest.mod.ts"), `
+import * as netherite from "@coldiron/netherite/api";
+
+netherite.MinecraftServerManifest.fromDefault({
+    header: { description: "built by " + netherite.Context.options.namespace },
+    dependencies: [{ module_name: "@minecraft/server-net", version: "1.0.0-beta" }],
+});
+`);
+
+            // A static manifest.json replaces the RP manifest outright.
+            const staticManifest = {
+                format_version: 2,
+                header: { name: "static", uuid: "22222222-2222-4222-8222-222222222222", version: [9, 9, 9], min_engine_version: [1, 21, 90] },
+                modules: [{ type: "resources", uuid: "33333333-3333-4333-8333-333333333333", version: [9, 9, 9] }],
+            };
+            Deno.writeTextFileSync(path.join(dir, "src", "resource_pack", "manifest.json"), JSON.stringify(staticManifest));
+
+            await buildFixture(dir);
+
+            await t.step("a *.mod.ts manifest replaces the generated BP manifest", () => {
+                const manifest = readJson(bpManifestPath(dir));
+
+                assertEquals(manifest.header.description, "built by test_fixture");
+                assertEquals(manifest.header.min_engine_version, [1, 21, 90]);
+
+                const deps: Dependency[] = manifest.dependencies;
+                assert(deps.some((d) => d.module_name === "@minecraft/server"), "default dependencies are kept");
+                assert(deps.some((d) => d.module_name === "@minecraft/server-net"), "added dependency is appended");
+            });
+
+            await t.step("a src/ manifest.json replaces the generated RP manifest", () => {
+                assertEquals(readJson(rpManifestPath(dir)), staticManifest);
             });
         } finally {
             await Deno.remove(dir, { recursive: true });
