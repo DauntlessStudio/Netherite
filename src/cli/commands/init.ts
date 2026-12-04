@@ -22,9 +22,12 @@ interface InitCommandData extends CommandData {
 new Command<InitCommandData>({
 	name: "init",
 	parse: {
-		string: ["name", "author", "namespace", "format_version", "type", "vibrant_visuals"],
-        boolean: ["skinpack"],
-        negatable: ["publish"],
+		string: ["name", "author", "namespace", "format_version", "type"],
+        boolean: ["skinpack", "vibrant_visuals"],
+        // --no-skinpack / --no-vibrant_visuals answer "no" without prompting.
+        negatable: ["publish", "skinpack", "vibrant_visuals"],
+        // Leave these undefined when omitted (instead of false) so the user is prompted.
+        default: { skinpack: undefined, vibrant_visuals: undefined },
         alias: {
             n: "name",
             a: "author",
@@ -66,12 +69,12 @@ new Command<InitCommandData>({
 			},
 			skinpack: {
 				type: "boolean",
-				description: "When the type is a world or add-on, should a skin pack be included? will prompt if missing",
+				description: "When the type is a world or add-on, should a skin pack be included? Use --no-skinpack for no. Will prompt if missing",
 				optional: true,
 			},
 			vibrant_visuals: {
 				type: "boolean",
-				description: "Should the project have PBR enabled for the Resource Pack?",
+				description: "Should the project have PBR enabled for the Resource Pack? Use --no-vibrant_visuals for no. Will prompt if missing",
 				optional: true,
 			},
             publish: {
@@ -192,9 +195,8 @@ async function getProjectBuildData(args: InitCommandData): Promise<ProjectOption
     if (args.options.vibrant_visuals !== undefined) {
         buildOptions.vibrant_visuals = args.options.vibrant_visuals;
     } else {
-        const val = prompt(`Please enter the whether you want Vibrant Visuals enabled [default: true]:`);
-        if (val === null || val === "") buildOptions.vibrant_visuals = true;
-        else buildOptions.vibrant_visuals = Boolean(val);
+        const val = prompt(`Do you want Vibrant Visuals enabled? [Y/n]:`);
+        buildOptions.vibrant_visuals = val === null || val.trim() === "" || /^(y|yes|true)$/i.test(val.trim());
     }
 
     if (args.options.type) {
@@ -207,7 +209,7 @@ async function getProjectBuildData(args: InitCommandData): Promise<ProjectOption
     }
 
     if (buildOptions.type === "world") {
-        if (args.options.skinpack) {
+        if (args.options.skinpack !== undefined) {
             buildOptions.include_skin_pack = args.options.skinpack;
         } else {
             const val = confirm("Do you want to include a skin pack?:");
