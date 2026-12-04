@@ -36,7 +36,12 @@ export class Config {
     private static studioName: string;
     private static packName: string;
     private static meta?: JSRMeta;
-    
+
+    /**
+     * Set by `--beta` on `build`/`export`. When false, `-beta` `@minecraft/*` modules are left out of the manifest.
+     */
+    public static Beta: boolean = false;
+
     public static get Options() : ProjectOptions {
         if (!this.options) {
             Logger.error("No config options set, is your netherite.config.ts file missing?");

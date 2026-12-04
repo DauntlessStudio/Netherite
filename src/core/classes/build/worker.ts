@@ -135,6 +135,17 @@ export class ModuleWriter {
     }
 
     private static async run(data: { script: string, options: unknown }): Promise<WriteableResponse<unknown>[]> {
+        // Expose the project context before importing, so writeables constructed at module scope can read it.
+        // Deep-frozen so mod files cannot change what later files see. Must stay inline: this class is stringified.
+        const freeze = (value: unknown): unknown => {
+            if (value && typeof value === "object" && !Object.isFrozen(value)) {
+                Object.values(value).forEach(freeze);
+                Object.freeze(value);
+            }
+            return value;
+        };
+        (self as any).netherite = data.options === undefined ? undefined : freeze(data.options);
+
         const url = new URL("file://" + data.script + `?t=${Date.now()}`);
         await import(url.toString());
 

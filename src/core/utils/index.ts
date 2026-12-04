@@ -3,3 +3,4 @@ export * from "./logger.ts";
 export * from "./object.ts";
 export * from "./text.ts";
 export * from "./time.ts";
+export * from "./manifest_deps.ts";

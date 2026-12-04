@@ -1,5 +1,5 @@
 import { Command, type CommandData } from "../command.ts";
-import { Exporter, type ExportType } from "../../core/classes/index.ts";
+import { Config, Exporter, type ExportType } from "../../core/classes/index.ts";
 import { runCached } from "../utils/jsr.ts";
 import { Script } from "../../core/core.ts";
 
@@ -9,6 +9,7 @@ interface ExportCommandData extends CommandData {
         out?: string;
         local?: boolean;
         obfuscate?: boolean;
+        beta?: boolean;
     }
 }
 
@@ -16,7 +17,7 @@ export default new Command<ExportCommandData>({
     name: "export",
     usage: {
         description: "Exports the project",
-        usage: "--type world|template|addon|publish [--out <directory> --no-obfuscate]",
+        usage: "--type world|template|addon|publish [--out <directory> --no-obfuscate --beta]",
         flags: {
             "type": {
                 type: "string",
@@ -28,10 +29,15 @@ export default new Command<ExportCommandData>({
                 description: "The directory to send to the export to. Defaults to user Downloads folder.",
                 optional: true,
             },
+            "beta": {
+                type: "boolean",
+                description: "Include -beta @minecraft/* script modules from deno.json in the manifest. Without it they are skipped with a warning",
+                optional: true,
+            },
         },
     },
     parse: {
-        boolean: ["local"],
+        boolean: ["local", "beta"],
         string: ["type", "out"],
         alias: {
             type: "t",
@@ -46,7 +52,8 @@ export default new Command<ExportCommandData>({
         const outValid = _args.options.out === undefined || typeof _args.options.out === "string";
         const localValid = _args.options.local === undefined || typeof _args.options.local === "boolean";
         const obfuscateValid = _args.options.obfuscate === undefined || typeof _args.options.obfuscate === "boolean";
-        return typeValid && outValid && localValid && obfuscateValid;
+        const betaValid = _args.options.beta === undefined || typeof _args.options.beta === "boolean";
+        return typeValid && outValid && localValid && obfuscateValid && betaValid;
     },
     async action(_args) {
         // The export command delegates to the installed version of Netherite, passing the hidden --local flag.
@@ -56,6 +63,7 @@ export default new Command<ExportCommandData>({
         }
         
         Script.minify = _args.options.obfuscate ?? true;
+        Config.Beta = _args.options.beta ?? false;
         await Exporter.export(_args.options.type, _args.options.out);
     },
 }).register();
