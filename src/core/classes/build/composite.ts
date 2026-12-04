@@ -1,7 +1,12 @@
 import * as path from "@std/path";
-import { deepMerge, JSONCParse, Logger, writeTextToDist } from "../../utils/index.ts";
+import { deepMerge, JSONCParse, Logger, mergeCraftingItemCatalogs, mergeMaterials, writeTextToDist } from "../../utils/index.ts";
 import { Config } from "../index.ts";
-import type { ClientItemTexture, ClientTerrainTexture, ClientSounds, ClientSoundDefinitions, ClientBlocks, Skins } from "../../../api/api.ts";
+import type { ClientItemTexture, ClientTerrainTexture, ClientSounds, ClientSoundDefinitions, ClientBlocks, Skins, ClientMaterials, ServerCraftingItemCatalog } from "../../../api/api.ts";
+
+/**
+ * Combines two composite inputs. `source` is the later input and wins conflicts.
+ */
+export type CompositeMerge<T> = (target: T, source: T) => T;
 
 export class CompositeJSON<T extends object> {
     // deno-lint-ignore no-explicit-any
@@ -28,14 +33,21 @@ export class CompositeJSON<T extends object> {
     public readonly fileGlob: string;
     private readonly outPath: string;
     private readonly fileMap: Map<string, T> = new Map();
+    private readonly merge: CompositeMerge<T>;
     
     public get OutPath() : string {
         return this.outPath.replace("RP", Config.Paths.rp.root).replace("BP", Config.Paths.bp.root).replace("SKINS", Config.Paths.skins.root);
     }
     
-    constructor(fileGlob: string, outPath: string) {
+    /**
+     * @param fileGlob Source files that feed this composite.
+     * @param outPath The output path, starting with `RP`, `BP` or `SKINS`.
+     * @param merge How two inputs combine. Defaults to a deep merge, which concatenates arrays.
+     */
+    constructor(fileGlob: string, outPath: string, merge: CompositeMerge<T> = deepMerge) {
         this.fileGlob = fileGlob;
         this.outPath = outPath;
+        this.merge = merge;
 
         CompositeJSON.registry.add(this);
     }
@@ -62,20 +74,20 @@ export class CompositeJSON<T extends object> {
 
     public ingestData(data: T): void {
         let obj = this.fileMap.get("virtual");
-        obj = obj !== undefined ? deepMerge(obj, data) : data;
+        obj = obj !== undefined ? this.merge(obj, data) : data;
         this.fileMap.set("virtual", obj);
     }
 
     public build(): void {
         if (this.fileMap.size > 0) {
-            const obj = this.fileMap.values().reduce((acc, v) => deepMerge(acc, v));
+            const obj = this.fileMap.values().reduce((acc, v) => this.merge(acc, v));
             writeTextToDist(this.OutPath, JSON.stringify(obj, null, "\t"));
         }
     }
 
     public buildSource(): void {
         if (this.fileMap.size > 0) {
-            const obj = this.fileMap.values().reduce((acc, v) => deepMerge(acc, v));
+            const obj = this.fileMap.values().reduce((acc, v) => this.merge(acc, v));
             const out = this.outPath.replace("RP", "./src/resource_pack").replace("BP", "./src/behavior_pack");
             writeTextToDist(out, JSON.stringify(obj, null, "\t"));
         }
@@ -120,4 +132,6 @@ export const composites = {
     sound_definitions: new CompositeJSON<ClientSoundDefinitions>("**/sounds/sound_definitions.json", "RP/sounds/sound_definitions.json"),
     blocks: new CompositeJSON<ClientBlocks>("**/blocks.json", "RP/blocks.json"),
     skins: new CompositeJSON<Skins>("**/skins.json", "SKINS/skins.json"),
+    entity_material: new CompositeJSON<ClientMaterials>("**/materials/entity.material", "RP/materials/entity.material", mergeMaterials),
+    crafting_item_catalog: new CompositeJSON<ServerCraftingItemCatalog>("**/item_catalog/crafting_item_catalog.json", "BP/item_catalog/crafting_item_catalog.json", mergeCraftingItemCatalogs),
 }

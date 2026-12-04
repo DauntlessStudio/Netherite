@@ -1,0 +1,16 @@
+{
+	"format_version": "$FORMATVERSION",
+	"minecraft:crafting_items_catalog": {
+		"categories": [
+			{
+				"category_name": "equipment",
+				"groups": [
+					{
+						"group_identifier": { "name": "$NAMESPACE:itemGroup.name.tools", "icon": "$NAMESPACE:static_item" },
+						"items": ["$NAMESPACE:static_item", "$NAMESPACE:project_item"]
+					}
+				]
+			}
+		]
+	}
+}

@@ -49,7 +49,7 @@ Consequences:
 
 ### Merging and keywords
 
-- `CompositeJSON` (`build/composite.ts`) merges `terrain_texture`, `item_texture`, `sounds`, `sound_definitions`, `blocks`, and `skins` JSON from the main project, modules, and mod output. The main project's entries win over modules'. `Language` does the same for `.lang` files and generates `languages.json`.
+- `CompositeJSON` (`build/composite.ts`) merges `terrain_texture`, `item_texture`, `sounds`, `sound_definitions`, `blocks`, `skins`, `entity_material` (`materials/entity.material`) and `crafting_item_catalog` JSON from the main project, modules, and mod output. The main project's entries win over modules'. The default merge is `deepMerge`, which concatenates arrays; pass a `CompositeMerge` as the third constructor argument when that is wrong (`core/utils/composite_merge.ts` has the catalog merge, keyed by category and group name, and the material merge, which replaces whole definitions). A new composite also needs an `ingestDir` call in `Static.processBehaviorPath`/`processResourcePath` and, for mod output, an API writeable whose endpoint is the composite's key. `Language` does the same for `.lang` files and generates `languages.json`.
 - `$FORMATVERSION`, `$NAMESPACE`, `$PATH`, etc. are replaced by `keywordReplacer` (`core/utils/text.ts`), which `core/utils/fileIO.ts` applies to file contents and paths as files are written to `dist`. `MinecraftWriteable.encode` additionally replaces `IDENTIFIER`/`SHORTNAME` and unwraps `"__FLOAT__1.0"` strings into numeric literals, which lets floats like `1.0` keep their decimal point in output JSON.
 - `manifest.json` files are always generated (`build/manifest.ts`). Script module versions come from the project's `deno.json`.
 

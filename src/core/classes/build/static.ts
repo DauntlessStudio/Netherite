@@ -79,6 +79,7 @@ export class Static {
     private static async processBehaviorPath(src: string): Promise<void> {
         try {
             Language.registerBehaviorTextsDir(path.join(src, "texts"));
+            composites.crafting_item_catalog.ingestDir(path.join(src, "item_catalog"));
             await sendToDist(src, Config.Paths.bp.root, ["**/behavior_pack/scripts/", "**/*.ts"]);
         } catch (error) {
             Logger.error(String(error));
@@ -91,6 +92,7 @@ export class Static {
             composites.sound_definitions.ingestDir(path.join(src, "sounds"));
             composites.terrain_texture.ingestDir(path.join(src, "textures"));
             composites.item_texture.ingestDir(path.join(src, "textures"));
+            composites.entity_material.ingestDir(path.join(src, "materials"));
             composites.sounds.ingestDir(src);
             composites.blocks.ingestDir(src);
     

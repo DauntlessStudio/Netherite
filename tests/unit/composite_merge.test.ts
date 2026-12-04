@@ -1,0 +1,72 @@
+import { assertEquals } from "@std/assert";
+import { mergeCraftingItemCatalogs, mergeMaterials } from "../../src/core/utils/composite_merge.ts";
+import type { ServerCraftingItemCatalog } from "../../src/api/types/index.ts";
+
+function catalog(categories: ServerCraftingItemCatalog["minecraft:crafting_items_catalog"]["categories"], format_version = "1.21.60"): ServerCraftingItemCatalog {
+    return { format_version, "minecraft:crafting_items_catalog": { categories } };
+}
+
+Deno.test("mergeCraftingItemCatalogs merges categories by name", () => {
+    const merged = mergeCraftingItemCatalogs(
+        catalog([{ category_name: "items", groups: [{ items: ["a:one"] }] }]),
+        catalog([
+            { category_name: "items", groups: [{ items: ["a:two"] }] },
+            { category_name: "nature", groups: [{ items: ["a:tree"] }] },
+        ]),
+    );
+
+    const categories = merged["minecraft:crafting_items_catalog"].categories;
+    assertEquals(categories.map((c) => c.category_name), ["items", "nature"]);
+    assertEquals(categories[0].groups, [{ items: ["a:one", "a:two"] }]);
+});
+
+Deno.test("mergeCraftingItemCatalogs merges groups by identifier name and de-duplicates items", () => {
+    const merged = mergeCraftingItemCatalogs(
+        catalog([{
+            category_name: "equipment",
+            groups: [{ group_identifier: { name: "a:swords", icon: "a:old" }, items: ["a:sword", { name: "a:sword_2" }] }],
+        }]),
+        catalog([{
+            category_name: "equipment",
+            groups: [
+                { group_identifier: { name: "a:swords", icon: "a:new" }, items: ["a:sword_2", "a:sword_3"] },
+                { group_identifier: { name: "a:axes" }, items: ["a:axe"] },
+            ],
+        }]),
+    );
+
+    assertEquals(merged["minecraft:crafting_items_catalog"].categories[0].groups, [
+        { group_identifier: { name: "a:swords", icon: "a:new" }, items: ["a:sword", { name: "a:sword_2" }, "a:sword_3"] },
+        { group_identifier: { name: "a:axes" }, items: ["a:axe"] },
+    ]);
+});
+
+Deno.test("mergeCraftingItemCatalogs lets the later source win scalar fields", () => {
+    const merged = mergeCraftingItemCatalogs(
+        catalog([{ category_name: "items", groups: [] }], "1.21.60"),
+        catalog([{ category_name: "items", groups: [] }], "1.21.90"),
+    );
+    assertEquals(merged.format_version, "1.21.90");
+});
+
+Deno.test("mergeCraftingItemCatalogs does not mutate its inputs", () => {
+    const target = catalog([{ category_name: "items", groups: [{ group_identifier: { name: "a:g" }, items: ["a:one"] }] }]);
+    const snapshot = structuredClone(target);
+
+    mergeCraftingItemCatalogs(target, catalog([{ category_name: "items", groups: [{ group_identifier: { name: "a:g" }, items: ["a:two"] }] }]));
+    assertEquals(target, snapshot);
+});
+
+Deno.test("mergeMaterials replaces a material defined twice instead of concatenating its defines", () => {
+    const merged = mergeMaterials(
+        { materials: { version: "1.0.0", shared: { "+defines": ["FANCY"] }, module_only: {} } },
+        { materials: { version: "1.0.0", shared: { "+defines": ["ALPHA_TEST"] }, "project:entity": {} } },
+    );
+
+    assertEquals(merged.materials, {
+        version: "1.0.0",
+        shared: { "+defines": ["ALPHA_TEST"] },
+        module_only: {},
+        "project:entity": {},
+    });
+});

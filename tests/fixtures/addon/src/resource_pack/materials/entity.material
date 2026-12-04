@@ -1,0 +1,10 @@
+{
+	"materials": {
+		"version": "1.0.0",
+		// The project's definition should win over the module's.
+		"shared_material": {
+			"+defines": ["ALPHA_TEST"]
+		},
+		"project_material:entity": {}
+	}
+}

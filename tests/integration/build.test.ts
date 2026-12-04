@@ -119,6 +119,34 @@ Deno.test({
                 assertEquals(server?.version, "2.0.0");
             });
 
+            await t.step("particles are written with a namespaced identifier", () => {
+                const particle = readJson(path.join(rp, "particles", "effects", "sparkle.particle.json"));
+                assertEquals(particle.format_version, "1.10.0");
+                assertEquals(particle.particle_effect.description.identifier, "test_fixture:sparkle");
+                assertEquals(particle.particle_effect.components["minecraft:emitter_rate_instant"], { num_particles: 10 });
+            });
+
+            await t.step("entity materials merge module and project definitions, project wins", () => {
+                const materials = readJson(path.join(rp, "materials", "entity.material")).materials;
+                assertEquals(materials.version, "1.0.0");
+                assertEquals(materials["fixture_glow:entity_alphatest"], { "+defines": ["USE_EMISSIVE"] });
+                assertEquals(materials["project_material:entity"], {});
+                assertEquals(materials.shared_material, { "+defines": ["ALPHA_TEST"] });
+            });
+
+            await t.step("the crafting item catalog merges groups and drops duplicate items", () => {
+                const catalog = readJson(path.join(bp, "item_catalog", "crafting_item_catalog.json"));
+                assertEquals(catalog.format_version, "1.21.90");
+
+                const categories = catalog["minecraft:crafting_items_catalog"].categories;
+                assertEquals(categories.map((c: { category_name: string }) => c.category_name), ["equipment", "nature"]);
+                assertEquals(categories[0].groups, [{
+                    group_identifier: { name: "test_fixture:itemGroup.name.tools", icon: "test_fixture:static_item" },
+                    items: ["test_fixture:mod_item", "test_fixture:static_item", "test_fixture:project_item"],
+                }]);
+                assertEquals(categories[1].groups, [{ items: ["test_fixture:mod_plant"] }]);
+            });
+
             await t.step("UUIDs are deterministic for the same config", async () => {
                 const first = readJson(path.join(bp, "manifest.json")).header.uuid;
                 await buildFixture(dir);
