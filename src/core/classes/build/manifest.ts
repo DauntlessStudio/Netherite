@@ -211,15 +211,17 @@ export class Manifest {
 
     /**
      * Converts a format version such as `1.21.90` into the `[major, minor, patch]` tuple manifests use.
+     * A fourth build segment, as in Mojang's release versions (`1.26.60.5`, which `netherite init` writes for
+     * `latest`), is accepted and dropped.
      */
     public static engineVersion(formatVersion: string): types.ManifestVersion {
         const parts = formatVersion.split(".").map(Number);
 
-        if (parts.length !== 3 || parts.some((part) => !Number.isInteger(part) || part < 0)) {
+        if (parts.length < 3 || parts.length > 4 || parts.some((part) => !Number.isInteger(part) || part < 0)) {
             throw new Error(`Invalid format_version "${formatVersion}", expected <major>.<minor>.<patch> such as 1.21.90`);
         }
 
-        return parts as [number, number, number];
+        return [parts[0], parts[1], parts[2]];
     }
 
     private static manifestPath(pack: ManifestPack): string {
