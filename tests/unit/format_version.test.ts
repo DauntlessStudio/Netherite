@@ -12,7 +12,7 @@ Deno.test("isFormatVersion accepts only <major>.<minor>.<patch>", () => {
 
 Deno.test("assertFormatVersion suggests the three-part version for a four-part one", () => {
     assertFormatVersion("1.21.90");
-    assertThrows(() => assertFormatVersion("1.26.60.5"), Error, `Remove the fourth number: "1.26.60"`);
+    assertThrows(() => assertFormatVersion("1.26.60.5"), Error, `Remove the invalid entries: "1.26.60"`);
     assertThrows(() => assertFormatVersion("1.21"), Error, `Invalid format_version "1.21"`);
 });
 

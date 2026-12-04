@@ -17,8 +17,8 @@ export function isFormatVersion(value: unknown): value is string {
 export function assertFormatVersion(value: unknown): asserts value is string {
     if (isFormatVersion(value)) return;
 
-    const fourPart = typeof value === "string" && /^\d+\.\d+\.\d+\.\d+$/.test(value);
-    const hint = fourPart ? ` Remove the fourth number: "${toFormatVersion(value as string)}".` : "";
+    const invalid = typeof value === "string" && /^\d+\.\d+\.\d+\.\d+$/.test(value);
+    const hint = invalid ? ` Remove the invalid entries: "${toFormatVersion(value as string)}".` : "";
     throw new Error(`Invalid format_version "${value}", expected <major>.<minor>.<patch> such as 1.21.90.${hint}`);
 }
 
