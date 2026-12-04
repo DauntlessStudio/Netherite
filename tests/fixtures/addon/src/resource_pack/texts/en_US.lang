@@ -1,0 +1,3 @@
+pack.name=Fixture Addon
+pack.description=Netherite test fixture
+item.test_fixture:static_item=Static Item

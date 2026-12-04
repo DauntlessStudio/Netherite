@@ -1,0 +1,8 @@
+{
+	// The project's own entries should win over module output.
+	"resource_pack_name": "$NAMESPACE",
+	"texture_name": "atlas.items",
+	"texture_data": {
+		"shared_item": { "textures": "textures/items/from_project" }
+	}
+}
