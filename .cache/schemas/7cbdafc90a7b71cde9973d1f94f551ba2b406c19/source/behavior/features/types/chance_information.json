@@ -1,0 +1,33 @@
+{
+  "$id": "blockception.minecraft.behavior.features.chance_information",
+  "title": "Chance Information",
+  "description": "Chance of something happening represented either as a fraction or a percentage.",
+  "anyOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["numerator", "denominator"],
+      "properties": {
+        "numerator": {
+          "type": "number",
+          "minimum": 1,
+          "description": "UNDOCUMENTED.",
+          "$comment": "UNDOCUMENTED",
+          "title": "Numerator"
+        },
+        "denominator": {
+          "type": "number",
+          "minimum": 1,
+          "description": "UNDOCUMENTED.",
+          "$comment": "UNDOCUMENTED",
+          "title": "Denominator"
+        }
+      }
+    },
+    {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    }
+  ]
+}

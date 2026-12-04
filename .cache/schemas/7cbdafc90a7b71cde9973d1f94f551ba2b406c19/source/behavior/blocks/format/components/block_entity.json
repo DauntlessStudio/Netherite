@@ -1,0 +1,49 @@
+{
+  "$id": "blockception.minecraft.behavior.blocks.minecraft.block_entity",
+  "title": "Block Entity",
+  "description": "An associated block-entity will be placed with the intent to provide persistent local metadata, akin to chests, spawners, signs, etc...",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "dynamic_properties": {
+      "title": "Dynamic Properties",
+      "description": "Enables or disables the storing of DynamicProperties",
+      "type": "boolean",
+      "default": false
+    },
+    "container": {
+      "title": "Container",
+      "description": "[EXPERIMENTAL] Adds a container to this block.",
+      "type": "object", 
+      "additionalProperties": false,
+      "required": ["slot_count"],
+      "properties": {
+        "show_ui_on_interaction": {
+          "description": "Determines whether interacting with this block opens its container UI. Defaults to true. When false, normal block interaction events can run instead.",
+          "type": "boolean",
+          "default": true
+        },
+        "slot_count": {
+          "title": "Slot Count",
+          "description": "Sets the number of slots in the container.",
+          "maximum": 54,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "title": {
+          "title": "Title",
+          "description": "Optional container title, stored as a language file key or raw text.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        }
+      }
+    },
+    "entity_storage": {
+      "title": "Entity Storage",
+      "description": "[EXPERIMENTAL] Stores serialized entities in this block via scripting.",
+      "type": "boolean",
+      "default": false
+    }
+  }
+}

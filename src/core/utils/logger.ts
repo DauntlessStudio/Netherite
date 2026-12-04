@@ -36,6 +36,7 @@ export class Logger {
             Logger.logCachedMessages();
         },
         fail: function(text: string) {
+            if (!Logger.isSpinning) return;
             Logger.spinner.fail(text);
             Logger.isSpinning = false;
             Logger.logCachedMessages();
