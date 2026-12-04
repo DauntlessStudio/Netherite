@@ -1,0 +1,36 @@
+{
+	"$comment": "Inputs for `deno task schemas`. `ref` pins the Blockception/Minecraft-bedrock-json-schemas commit the types are generated from. Paths are relative to that repo's source/ directory.",
+	"repository": "Blockception/Minecraft-bedrock-json-schemas",
+	"ref": "7cbdafc90a7b71cde9973d1f94f551ba2b406c19",
+	"overrides": {
+		"$comment": "Schema files replaced by a fixed TypeScript type, for patterns the generator would otherwise render poorly.",
+		"general/format_version.json": "string",
+		"molang/number.json": "string | number",
+		"molang/string.json": "string",
+		"molang/boolean.json": "string | boolean"
+	},
+	"targets": [
+		{ "schema": "general/manifest.json", "name": "Manifest", "out": "manifest.ts" },
+		{ "schema": "behavior/item_catalog/crafting_item_catalog.json", "name": "CraftingItemCatalog", "out": "crafting_item_catalog.ts" },
+		{ "schema": "behavior/recipes/recipes.json", "name": "Recipe", "out": "recipe.ts" },
+		{ "schema": "behavior/items/items.json", "name": "ServerItem", "out": "server_item.ts" },
+		{ "schema": "behavior/blocks/blocks.json", "name": "ServerBlock", "out": "server_block.ts" },
+		{ "schema": "behavior/entities/entities.json", "name": "ServerEntity", "out": "server_entity.ts" },
+		{ "schema": "behavior/loot_tables/loot_tables.json", "name": "LootTable", "out": "loot_table.ts" },
+		{ "schema": "behavior/trading/trading.json", "name": "TradeTable", "out": "trade_table.ts" },
+		{ "schema": "resource/particles/particles.json", "name": "Particle", "out": "particle.ts" },
+		{ "schema": "resource/materials/materials.json", "name": "Materials", "out": "materials.ts" },
+		{ "schema": "resource/entity/entity.json", "name": "ClientEntity", "out": "client_entity.ts" },
+		{ "schema": "resource/attachables/attachables.json", "name": "ClientAttachable", "out": "client_attachable.ts" },
+		{ "schema": "resource/animations/actor_animation.json", "name": "ClientAnimation", "out": "client_animation.ts" },
+		{ "schema": "resource/animation_controllers/animation_controller.json", "name": "ClientAnimationController", "out": "client_animation_controller.ts" },
+		{ "schema": "resource/render_controllers/render_controllers.json", "name": "ClientRenderController", "out": "client_render_controller.ts" },
+		{ "schema": "resource/models/entity/model_entity.json", "name": "ClientGeometry", "out": "client_geometry.ts" },
+		{ "schema": "resource/blocks.json", "name": "ClientBlocks", "out": "client_blocks.ts" },
+		{ "schema": "resource/textures/item_texture.json", "name": "ClientItemTexture", "out": "client_item_texture.ts" },
+		{ "schema": "resource/textures/terrain_texture.json", "name": "ClientTerrainTexture", "out": "client_terrain_texture.ts" },
+		{ "schema": "resource/sounds.json", "name": "ClientSounds", "out": "client_sounds.ts" },
+		{ "schema": "resource/sounds/sound_definitions.json", "name": "ClientSoundDefinitions", "out": "client_sound_definitions.ts" },
+		{ "schema": "skinpacks/skins.json", "name": "Skins", "out": "skins.ts" }
+	]
+}
