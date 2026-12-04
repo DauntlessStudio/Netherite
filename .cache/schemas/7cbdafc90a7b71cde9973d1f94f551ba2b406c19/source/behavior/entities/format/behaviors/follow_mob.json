@@ -1,0 +1,51 @@
+{
+  "$id": "blockception.minecraft.behavior.entities.minecraft.behavior.follow_mob",
+  "type": "object",
+  "title": "Follow Mob",
+  "description": "Allows the mob to follow other mobs.",
+  "additionalProperties": false,
+  "properties": {
+    "priority": {
+      "$ref": "types/priority.json"
+    },
+    "control_flags": {
+      "$ref": "./types/control_flags.json"
+    },
+    "filters": {
+      "title": "Filters",
+      "description": "If non-empty, provides criteria for filtering which nearby Mobs can be followed. If empty default criteria will be used, which will exclude Players, Squid variants, Fish variants, Tadpoles, Dolphins, and mobs of the same type as the owner of the Goal.",
+      "$ref": "../../filters/filters.json"
+    },
+    "preferred_actor_type": {
+      "title": "Preferred Actor Type",
+      "description": "The type of actor to prefer following. If left unspecified, a random actor among those in range will be chosen.",
+      "type": "string"
+    },
+    "speed_multiplier": {
+      "$ref": "./types/speed_multiplier.json"
+    },
+    "search_range": {
+      "type": "integer",
+      "default": 0,
+      "description": "The distance in blocks it will look for a mob to follow.",
+      "title": "Search Range"
+    },
+    "stop_distance": {
+      "type": "number",
+      "description": "The distance in blocks this mob stops from the mob it is following.",
+      "title": "Stop Distance"
+    },
+    "use_home_position_restriction": {
+      "title": "Use Home Position Restriction",
+      "description": "If true, the mob will respect the 'minecraft:home' component's 'restriction_radius' field when choosing a target to follow. If false, it will choose target position without considering home restrictions.",
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "examples": [
+    {
+      "search_range": 0,
+      "stop_distance": 2
+    }
+  ]
+}

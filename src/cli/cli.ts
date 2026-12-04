@@ -13,7 +13,9 @@ Command.parseCommands(Deno.args).then(result => {
         Deno.exit(1);
     }
 }).catch(error => {
-    Logger.error(error);
+    // Stops a running spinner first, so the messages it was holding and this error are printed.
+    Logger.Spinner.fail("Failed");
+    Logger.error(error instanceof Error ? error.message : String(error));
 }).finally(() => {
     ModuleManager.shutdown();
     Deno.exit(1);

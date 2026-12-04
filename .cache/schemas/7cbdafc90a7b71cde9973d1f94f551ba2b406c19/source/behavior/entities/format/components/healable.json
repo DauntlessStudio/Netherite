@@ -1,0 +1,103 @@
+{
+  "$id": "blockception.minecraft.behavior.entities.minecraft.healable",
+  "description": "Defines the interactions with this entity for healing it.",
+  "type": "object",
+  "additionalProperties": false,
+  "title": "Healable",
+  "required": [],
+  "definitions": {
+    "effect": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "description": "Effect name.",
+          "$ref": "../../../../general/vanilla/effect.json",
+          "type": "string"
+        },
+        "duration": {
+          "title": "Duration",
+          "anyOf": [
+            {
+              "type": "integer",
+              "default": 1,
+              "minimum": 0
+            },
+            {
+              "const": "infinite"
+            }
+          ],
+          "description": "The duration of the effect."
+        },
+        "amplifier": {
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "description": "The amplifier of the effect."
+        },
+        "chance": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0,
+          "maximum": 1,
+          "description": "The chance that the effect is applied."
+        }
+      }
+    }
+  },
+  "properties": {
+    "filters": {
+      "$ref": "../../filters/filters.json"
+    },
+    "force_use": {
+      "type": "boolean",
+      "default": false,
+      "description": "Determines if item can be used regardless of entity being at full health.",
+      "title": "Force Use"
+    },
+    "items": {
+      "description": "The array of items that can be used to heal this entity.",
+      "title": "Items",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "filters": {
+            "$ref": "../../filters/filters.json",
+            "description": "The filter group that defines the conditions for using this item to heal the entity."
+          },
+          "heal_amount": {
+            "type": "integer",
+            "default": 1,
+            "description": "The amount of health this entity gains when fed this item.",
+            "title": "Heal Amount"
+          },
+          "item": {
+            "$ref": "../../../../general/item/descriptor.json",
+            "description": "Item that can be used to heal this entity.",
+            "title": "Item"
+          },
+          "result_item": {
+            "$ref": "../../../../general/item/descriptor.json",
+            "title": "Result Item",
+            "description": "The item used will transform to this item upon successful interaction. Format: itemName:auxValue"
+          },
+          "effects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/effect"
+            }
+          }
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "force_use": false,
+      "items": []
+    }
+  ]
+}
