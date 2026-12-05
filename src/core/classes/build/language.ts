@@ -1,7 +1,7 @@
 import * as path from "@std/path";
 import { writeTextToDist } from "../../utils/fileIO.ts";
 import { Config } from "../config.ts";
-import { formatText, Logger, sendToDist } from "../../utils/index.ts";
+import { formatText, isSafeLangName, Logger, sendToDist } from "../../utils/index.ts";
 import type { ClientLanguage, LangType } from "../../../api/types/index.ts";
 
 
@@ -159,6 +159,13 @@ export class Language {
                         outData.set(language, outEntries);
                     });
                 });
+            }
+
+            // Language names become file names, so drop any that could form a path
+            for (const lang of outData.keys()) {
+                if (isSafeLangName(lang)) continue;
+                Logger.warn(`Skipped language "${lang}": not a valid language name, such as en_US.`);
+                outData.delete(lang);
             }
 
             for (const [lang, langEntries] of outData) {

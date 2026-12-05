@@ -1,33 +1,7 @@
 import { assert, assertEquals, assertExists } from "@std/assert";
 import * as path from "@std/path";
-import { copyDirSync, doesPathExist, JSONCParse } from "../../src/core/utils/fileIO.ts";
-
-const repoRoot = path.resolve(path.dirname(path.fromFileUrl(import.meta.url)), "..", "..");
-const fixturesDir = path.join(repoRoot, "tests", "fixtures");
-
-/**
- * Copies a fixture into a temporary directory and gives it a `deno.json` that resolves
- * `@coldiron/netherite/api` to this repository, plus the repo's own imports so its bare specifiers resolve.
- */
-function prepareFixture(name: string, extraImports: Record<string, string> = {}): string {
-    const dir = Deno.makeTempDirSync({ prefix: `netherite_${name}_` });
-    copyDirSync(path.join(fixturesDir, name), dir);
-
-    const repoConfig = JSONCParse(Deno.readTextFileSync(path.join(repoRoot, "deno.json")));
-    const denoJson = {
-        imports: {
-            ...repoConfig.imports,
-            "@coldiron/netherite/api": path.toFileUrl(path.join(repoRoot, "src", "api", "api.ts")).href,
-            "@minecraft/server": "npm:@minecraft/server@2.0.0",
-            "@minecraft/server-ui": "npm:@minecraft/server-ui@2.0.0",
-            ...extraImports,
-        },
-        exclude: ["dist"],
-    };
-
-    Deno.writeTextFileSync(path.join(dir, "deno.json"), JSON.stringify(denoJson, null, "\t"));
-    return dir;
-}
+import { doesPathExist, JSONCParse } from "../../src/core/utils/fileIO.ts";
+import { prepareFixture, repoRoot } from "../helpers/fixture.ts";
 
 /** Builds the fixture in `dir` and returns the combined stdout and stderr. */
 async function runBuild(dir: string, flags: string[] = []): Promise<{ success: boolean; code: number; log: string }> {
@@ -304,6 +278,107 @@ Deno.test({
             assertEquals(success, false);
             assert(log.includes("Build Failed"), log);
             assert(log.includes(`Invalid format_version "1.21"`), log);
+        } finally {
+            await Deno.remove(dir, { recursive: true });
+        }
+    },
+});
+Deno.test({
+    name: "build: mod output that would be written outside its pack is rejected",
+    sanitizeOps: false,
+    sanitizeResources: false,
+    fn: async () => {
+        const dir = prepareFixture("addon");
+        const modDir = path.join(dir, "src", "behavior_pack");
+
+        try {
+            // `../` in an identifier: the item endpoint is `BP/items/<shortname>.json`, five levels below the project.
+            Deno.writeTextFileSync(path.join(modDir, "escape_identifier.mod.ts"), `
+import * as netherite from "@coldiron/netherite/api";
+
+new netherite.MinecraftServerItem({
+    format_version: "$FORMATVERSION",
+    "minecraft:item": { description: { identifier: "x:../../../../../escape_identifier" }, components: {} },
+});
+`);
+
+            // A subclass that returns its own endpoints. The valid output in the same file must not be written either.
+            Deno.writeTextFileSync(path.join(modDir, "escape_custom.mod.ts"), `
+import * as netherite from "@coldiron/netherite/api";
+
+class Custom extends netherite.MinecraftServerItem {
+    constructor(private readonly endpoint: string) {
+        super({ format_version: "$FORMATVERSION", "minecraft:item": { description: { identifier: "custom" }, components: {} } });
+    }
+
+    protected override generate() {
+        return { endpoint: this.endpoint, response: { name: "custom", data: this.encode() } };
+    }
+}
+
+new Custom("BP/items/custom_ok.json");
+new Custom("BP/../../../../escape_custom.json");
+`);
+
+            Deno.writeTextFileSync(path.join(modDir, "escape_absolute.mod.ts"), `
+import * as netherite from "@coldiron/netherite/api";
+
+class Absolute extends netherite.MinecraftServerItem {
+    protected override generate() {
+        return { endpoint: Deno.cwd() + "/escape_absolute.json", response: { name: "absolute", data: this.encode() } };
+    }
+}
+
+new Absolute({ format_version: "$FORMATVERSION", "minecraft:item": { description: { identifier: "absolute" }, components: {} } });
+`);
+
+            // The language list becomes \`<lang>.lang\` file names.
+            Deno.writeTextFileSync(path.join(modDir, "escape_lang.mod.ts"), `
+import * as netherite from "@coldiron/netherite/api";
+
+class Lang extends netherite.MinecraftClientLanguage {
+    protected override generate() {
+        return { endpoint: "language", response: { name: JSON.stringify(["../../../../../escape_lang"]), data: this.encode() } };
+    }
+}
+
+new Lang({ "escape.key": "value" });
+`);
+
+            const log = await buildFixture(dir);
+
+            const escaped = [...listFiles(dir), ...Deno.readDirSync(path.dirname(dir)).map((entry) => entry.name)]
+                .filter((file) => path.basename(file).startsWith("escape_") && !file.endsWith(".mod.ts"));
+            assertEquals(escaped, []);
+
+            for (const modFile of ["escape_identifier", "escape_custom", "escape_absolute", "escape_lang"]) {
+                assert(log.includes(`Rejected the output of "${path.join(modDir, `${modFile}.mod.ts`)}"`), `${modFile}\n${log}`);
+            }
+
+            const bp = path.join(dir, "dist", "Content", "behavior_packs", "fixture_bp");
+            assertEquals(doesPathExist(path.join(bp, "items", "custom_ok.json")), false);
+            // Other mod files still build.
+            assertExists(readJson(path.join(bp, "items", "mod_item.json")));
+        } finally {
+            await Deno.remove(dir, { recursive: true });
+        }
+    },
+});
+
+Deno.test({
+    name: "build: a namespace that forms a path is rejected",
+    sanitizeOps: false,
+    sanitizeResources: false,
+    fn: async () => {
+        const dir = prepareFixture("addon");
+
+        try {
+            const configPath = path.join(dir, "netherite.config.ts");
+            Deno.writeTextFileSync(configPath, Deno.readTextFileSync(configPath).replace(`"test_fixture"`, `"test_../../.."`));
+
+            const { success, log } = await runBuild(dir, ["--spinner"]);
+            assertEquals(success, false);
+            assert(log.includes(`netherite.config.ts: Invalid namespace "test_../../.."`), log);
         } finally {
             await Deno.remove(dir, { recursive: true });
         }

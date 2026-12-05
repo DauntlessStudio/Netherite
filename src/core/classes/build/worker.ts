@@ -134,29 +134,65 @@ export class ModuleWriter {
         this.writeables.push(writeable);
     }
 
-    private static async run(data: { script: string, options: unknown }): Promise<WriteableResponse<unknown>[]> {
-        // Expose the project context before importing, so writeables constructed at module scope can read it.
-        // Deep-frozen so mod files cannot change what later files see. Must stay inline: this class is stringified.
-        const freeze = (value: unknown): unknown => {
-            if (value && typeof value === "object" && !Object.isFrozen(value)) {
-                Object.values(value).forEach(freeze);
-                Object.freeze(value);
-            }
-            return value;
+    /**
+     * Runs in a new Worker for each script. A Worker has its own module map, so the script and everything it imports
+     * are loaded from disk again: a changed dependency is picked up, and a shared file that constructs writeables at
+     * module scope registers them for every script that imports it. Runs also share no state.
+     * Must stay self-contained: it is stringified into the Worker's source.
+     */
+    private static readonly workerMain = (): void => {
+        const scope = self as unknown as {
+            onmessage: (event: MessageEvent<{ script: string, options: unknown }>) => void;
+            postMessage: (message: unknown) => void;
         };
-        (self as any).netherite = data.options === undefined ? undefined : freeze(data.options);
 
-        const url = new URL("file://" + data.script + `?t=${Date.now()}`);
-        await import(url.toString());
+        scope.onmessage = async (event: MessageEvent<{ script: string, options: unknown }>) => {
+            const { script, options } = event.data;
 
-        const responses: WriteableResponse<unknown>[] = [];
+            try {
+                // Expose the project context before importing, so writeables constructed at module scope can read it.
+                // Deep-frozen so mod files cannot change it.
+                const freeze = (value: unknown): unknown => {
+                    if (value && typeof value === "object" && !Object.isFrozen(value)) {
+                        Object.values(value).forEach(freeze);
+                        Object.freeze(value);
+                    }
+                    return value;
+                };
+                (self as any).netherite = options === undefined ? undefined : freeze(options);
 
-        for (const worker of this.writeables) {
-            responses.push(await worker.generate(data.options));
-        }
+                // The API's ModuleWriter registers into this array when it is first evaluated, inside this Worker.
+                const writeables: WriteableModule<unknown, unknown>[] = (self as any).writeables = [];
 
-        this.writeables.length = 0; // Clear the registry before next run
-        return responses;
+                await import(new URL("file://" + script).toString());
+
+                const responses: WriteableResponse<unknown>[] = [];
+                for (const writeable of writeables) {
+                    responses.push(await writeable.generate(options));
+                }
+
+                scope.postMessage({ ok: true, responses });
+            } catch (error) {
+                scope.postMessage({ ok: false, message: String(error) });
+            }
+        };
+    };
+
+    private static run(data: { script: string, options: unknown }): Promise<WriteableResponse<unknown>[]> {
+        const source = `(${this.workerMain.toString()})();`;
+        const worker = new Worker("data:application/typescript;base64," + btoa(source), { type: "module" });
+
+        return new Promise<WriteableResponse<unknown>[]>((resolve, reject) => {
+            worker.onmessage = (event: MessageEvent<{ ok: boolean, responses?: WriteableResponse<unknown>[], message?: string }>) => {
+                if (event.data.ok) resolve(event.data.responses ?? []);
+                else reject(event.data.message);
+            };
+            worker.onerror = (event: ErrorEvent) => {
+                event.preventDefault();
+                reject(event.message);
+            };
+            worker.postMessage(data);
+        }).finally(() => worker.terminate());
     }
 
     protected static start(): void {

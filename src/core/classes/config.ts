@@ -4,7 +4,7 @@ import { v4 } from "uuid";
 import * as path from "@std/path";
 import type { EnvironmentType, ProjectOptions } from "./project.ts";
 import { Buffer } from "node:buffer";
-import { assertFormatVersion, JSONCParse, Logger } from "../utils/index.ts";
+import { assertFormatVersion, assertSafeNamespace, JSONCParse, Logger } from "../utils/index.ts";
 import { ModuleManager } from "./index.ts";
 import deno from "../../../deno.json" with {type: "json" };
 
@@ -213,6 +213,13 @@ export class Config {
         // $FORMATVERSION is written into pack files, where Minecraft cannot parse a four-part version.
         try {
             assertFormatVersion(config.format_version);
+        } catch (error) {
+            throw `netherite.config.ts: ${(error as Error).message}`;
+        }
+
+        // The namespace becomes part of the output directories, so it must not be able to form a path.
+        try {
+            assertSafeNamespace(config.namespace);
         } catch (error) {
             throw `netherite.config.ts: ${(error as Error).message}`;
         }

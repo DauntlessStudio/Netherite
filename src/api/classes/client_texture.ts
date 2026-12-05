@@ -1,4 +1,5 @@
-import { type WriteableResponse, type ModuleResponse, type ModuleWriteable, ModuleWriter } from "../../core/core.ts";
+import type { WriteableResponse, ModuleResponse, ModuleWriteable } from "../../core/core.ts";
+import { ModuleWriter } from "../../core/classes/build/worker.ts";
 import { Image, parseDataUrl } from "@cross/image";
 
 const baseImage = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABhWlDQ1BJQ0MgcHJvZmlsZQAAKJF9kT1Iw1AUhU9TpSKVDhYUcchQnSyIiugmVSyChdJWaNXB5KV/0KQhSXFxFFwLDv4sVh1cnHV1cBUEwR8QVxcnRRcp8b6k0CLGC4/3cd49h/fuA4RGhalm1zigapaRisfEbG5VDLzChwGEIGBWYqaeSC9m4Flf99RNdRflWd59f1afkjcZ4BOJ55huWMQbxNObls55nzjMSpJCfE48ZtAFiR+5Lrv8xrnosMAzw0YmNU8cJhaLHSx3MCsZKvEUcURRNcoXsi4rnLc4q5Uaa92TvzCY11bSXKc1jDiWkEASImTUUEYFFqK0a6SYSNF5zMM/5PiT5JLJVQYjxwKqUCE5fvA/+D1bszA54SYFY0D3i21/jACBXaBZt+3vY9tungD+Z+BKa/urDWDmk/R6W4scAaFt4OK6rcl7wOUOMPikS4bkSH5aQqEAvJ/RN+WA/lugd82dW+scpw9Ahma1fAMcHAKjRcpe93h3T+fc/u1pze8HhnFyr/SPB18AAAAGYktHRAAAAAAAAPlDu38AAAAJcEhZcwAACxMAAAsTAQCanBgAAAAHdElNRQfnARcPAy7LnN49AAAAGXRFWHRDb21tZW50AENyZWF0ZWQgd2l0aCBHSU1QV4EOFwAAAHVJREFUOMtj3HLl4X8GPGB+72R80gwsDAwMDBYqMlglT9x5wsDAwMAgLS6BVf7pyxcMTAwUglEDoLEAC21c4OnLF7gNWP5CGK/mhapChF2gIMGNVfLBi68MDAwMDNyKcljlv95/NBqNVEsHsNDGBb7ef4RTDgDbDx58M8mkIwAAAABJRU5ErkJggg=="
