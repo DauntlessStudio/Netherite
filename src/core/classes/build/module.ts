@@ -3,7 +3,8 @@ import { pooledMap } from "@std/async/pool";
 import { writeBufferToDist } from "../../utils/fileIO.ts";
 import { ModuleManager, type WriteableModule, type WriteableResponse, composites, Language, Manifest, type ProjectContext } from "../index.ts";
 import { Config } from "../config.ts";
-import { Logger, dependencyKey, localDependencies } from "../../utils/index.ts";
+import { Logger, dependencyKey, localDependencies, resolveModuleOutput } from "../../utils/index.ts";
+import { LANG_TYPES, type LangType } from "../../../api/types/client_language.ts";
 
 /**
  * The response that returns from a mod file.
@@ -29,6 +30,12 @@ interface WriteData {
     outputPath: string;
     content: number[];
 }
+
+/** A checked mod file output. For `file`, `outputPath` is an absolute path inside a pack. */
+type PlannedOutput =
+    | { kind: "composite"; outputPath: string; response: ModuleResponse }
+    | { kind: "language"; outputPath: "language"; response: ModuleResponse; langs: LangType[] | "all" }
+    | { kind: "file"; outputPath: string; response: ModuleResponse };
 
 /** How many mod files run, or have their dependencies read, at the same time. */
 const POOL_LIMIT = Math.max(2, Math.min(8, navigator.hardwareConcurrency ?? 4));
@@ -218,9 +225,59 @@ export class Module {
     }
 
     /**
+     * Checks every output of a mod file before anything is written. Mod output comes from untrusted code, and the
+     * paths recorded here are both written and later deleted by this process, so a bad entry rejects the whole result.
+     * @throws If an entry's endpoint or language list is invalid.
+     */
+    private static plan(result: WriteableResponse<ModuleResponse>[]): PlannedOutput[] {
+        if (!Array.isArray(result)) throw new Error("Expected an array of outputs.");
+
+        const roots = { BP: Config.Paths.bp.root, RP: Config.Paths.rp.root };
+        const pathValue = path.join(Config.StudioName, Config.PackName);
+        const distRoot = path.resolve("dist");
+
+        return result.map(({ endpoint, response }) => {
+            if (typeof endpoint === "string" && Object.hasOwn(composites, endpoint)) {
+                return { kind: "composite", outputPath: endpoint, response };
+            }
+
+            if (endpoint === "language") {
+                return { kind: "language", outputPath: "language", response, langs: this.parseLangs(response.name) };
+            }
+
+            return { kind: "file", outputPath: resolveModuleOutput(endpoint, roots, pathValue, distRoot), response };
+        });
+    }
+
+    /**
+     * Parses the language list of a language output, which must be `"all"` or known languages.
+     */
+    private static parseLangs(name: unknown): LangType[] | "all" {
+        let langs: unknown;
+        try {
+            langs = JSON.parse(String(name));
+        } catch (_error) {
+            throw new Error(`Invalid language list ${JSON.stringify(name)}.`);
+        }
+
+        if (langs === "all") return langs;
+        if (Array.isArray(langs) && langs.every((lang) => (LANG_TYPES as readonly unknown[]).includes(lang))) return langs as LangType[];
+
+        throw new Error(`Invalid language list ${JSON.stringify(name)}: expected "all" or languages such as ["en_US"].`);
+    }
+
+    /**
      * Writes a mod file's output and removes the output it no longer produces.
      */
     private static apply(filepath: string, result: WriteableResponse<ModuleResponse>[], silent?: boolean): void {
+        let outputs: PlannedOutput[];
+        try {
+            outputs = this.plan(result);
+        } catch (error) {
+            Logger.error(`Rejected the output of "${filepath}", nothing was written. [${error instanceof Error ? error.message : error}]`);
+            return;
+        }
+
         try {
             if (!silent) Logger.log(`[${Logger.Colors.brightGreen("mode write")}] ${filepath}`);
 
@@ -240,28 +297,27 @@ export class Module {
             Language.deleteLangData(filepath);
 
             // Iterate through responses
-            for (const { endpoint, response } of result) {
+            for (const output of outputs) {
+                const { response } = output;
+
                 // Add entry to filemap
                 const entry: WriteData = {
-                    outputPath: endpoint
-                        .replace("BP", Config.Paths.bp.root)
-                        .replace("RP", Config.Paths.rp.root)
-                        .replace("$PATH", path.join(Config.StudioName, Config.PackName)),
+                    outputPath: output.outputPath,
                     content: response.data
                 };
                 this.filemap.get(filepath)?.set(entry.outputPath, entry.content);
 
                 // If output is a composite add it to list, if lang add entries, otherwise write file
-                if (entry.outputPath in composites) {
+                if (output.kind === "composite") {
                     const compositeKey = entry.outputPath as keyof typeof composites;
                     modifiedComposites.add(compositeKey);
                     composites[compositeKey].ingestData(JSON.parse(new TextDecoder().decode(new Uint8Array(entry.content))));
-                } else if (entry.outputPath === "language") {
-                    Language.ingestLangData(JSON.parse(new TextDecoder().decode(new Uint8Array(entry.content))), filepath, JSON.parse(response.name));
+                } else if (output.kind === "language") {
+                    Language.ingestLangData(JSON.parse(new TextDecoder().decode(new Uint8Array(entry.content))), filepath, output.langs);
                     langDirty = true;
                 } else {
                     writeBufferToDist(entry.outputPath, new Uint8Array(entry.content));
-                    if (!silent) Logger.log(`[${Logger.Colors.green("write")}] ${path.resolve(entry.outputPath)}`);
+                    if (!silent) Logger.log(`[${Logger.Colors.green("write")}] ${entry.outputPath}`);
                 }
 
                 // Remove any outputs from cache list

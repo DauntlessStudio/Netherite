@@ -7,3 +7,4 @@ export * from "./manifest_deps.ts";
 export * from "./composite_merge.ts";
 export * from "./format_version.ts";
 export * from "./module_graph.ts";
+export * from "./output_path.ts";

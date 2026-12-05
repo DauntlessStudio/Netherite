@@ -14,6 +14,8 @@
 - Fixed writeables created at the top level of a file shared by several `*.mod.ts` files being written only for the first mod file that imported it.
 - `.ts` files in the resource pack are no longer copied to `dist`, matching the behavior pack.
 - Fixed merged files (such as `item_texture.json`, `terrain_texture.json` and `entity.material`) writing the same key twice when one source used a keyword (`$NAMESPACE_glow`) and another the resolved value (`my_ns_glow`). Keywords are now replaced before merging.
+- Security: output from `*.mod.ts` files can no longer be written to, or deleted from, anywhere outside its pack in `dist`. An endpoint must start with `BP/` or `RP/` and stay inside that pack, so `../` in an identifier or a custom endpoint is rejected. Language names must be known languages, such as `en_US`. When a mod file returns an invalid output, its whole output is rejected with an error and nothing from it is written.
+- `namespace` in `netherite.config.ts` may only contain letters, numbers, `_`, `.` and `-`, and neither part of it can be `.` or `..`. Any other value fails the build with an error.
 ## [1.2.1] - 09/9/2026
 - Fixed issue where the `netherite build --obfuscated` flag wasn't processed.
 - Fixed issue where `netherite package update` did not properfly fetch the package state making it difficult to install the latest package correctly.
