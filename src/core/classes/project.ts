@@ -102,7 +102,7 @@ export class Project {
                 emptyDirectorySync(Config.Paths.rp.root);
             }
 
-            await Module.build();
+            await Module.build(options?.watch);
             await Static.build(options?.watch);
             await Script.build(options?.watch);
             Language.build();

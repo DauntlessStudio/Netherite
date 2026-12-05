@@ -1,8 +1,9 @@
 import * as path from "@std/path";
+import { pooledMap } from "@std/async/pool";
 import { writeBufferToDist } from "../../utils/fileIO.ts";
-import { ModuleManager, type WriteableModule, composites, Language, Manifest, type ProjectContext } from "../index.ts";
+import { ModuleManager, type WriteableModule, type WriteableResponse, composites, Language, Manifest, type ProjectContext } from "../index.ts";
 import { Config } from "../config.ts";
-import { Logger } from "../../utils/index.ts";
+import { Logger, dependencyKey, localDependencies } from "../../utils/index.ts";
 
 /**
  * The response that returns from a mod file.
@@ -29,28 +30,63 @@ interface WriteData {
     content: number[];
 }
 
+/** How many mod files run, or have their dependencies read, at the same time. */
+const POOL_LIMIT = Math.max(2, Math.min(8, navigator.hardwareConcurrency ?? 4));
+
 export class Module {
     private static readonly srcDir: string = path.join(Deno.cwd(), "src");
     private static readonly filemap: Map<string, Map<string, number[]>> = new Map();
     private static endWatchCallback: () => void;
 
-    public static async build(): Promise<void> {
+    /** Whether the build is watching, which turns on dependency tracking. */
+    private static watching = false;
+    /** For each dependency, keyed with {@link dependencyKey}: the mod files that import it. */
+    private static readonly dependents: Map<string, Set<string>> = new Map();
+    /** For each mod file: the dependencies it imported when it last ran, keyed with {@link dependencyKey}. */
+    private static readonly dependencies: Map<string, Set<string>> = new Map();
+    /** Mod files waiting to be run again, or removed if they no longer exist. Processed one at a time. */
+    private static readonly queue: Set<string> = new Set();
+    private static draining?: Promise<void>;
+
+    public static async build(watch?: boolean): Promise<void> {
+        this.watching = watch === true;
+
         try {
             Deno.statSync(this.srcDir);
         } catch (_error) {
             return;
         }
 
-        await this.iterate(async (filepath: string) => {
-            if (filepath.endsWith(".mod.ts")) {
-                await this.process(filepath, true);
-            }
+        const filepaths: string[] = [];
+        await this.iterate((filepath: string) => {
+            if (filepath.endsWith(".mod.ts")) filepaths.push(filepath);
+            return Promise.resolve();
         });
+
+        // Each run gets its own Worker in the daemon, so runs can overlap. Results are applied in file order.
+        const runs = pooledMap(POOL_LIMIT, filepaths, async (filepath) => ({ filepath, result: await this.run(filepath) }));
+        for await (const { filepath, result } of runs) {
+            if (result) this.apply(filepath, result, true);
+        }
+
+        // Read the dependency graphs in the background, so watching starts without waiting for them.
+        if (this.watching) this.refreshAllDependencies(filepaths);
+    }
+
+    private static async refreshAllDependencies(filepaths: string[]): Promise<void> {
+        // refreshDependencies never throws, so the pool always drains.
+        for await (const _ of pooledMap(POOL_LIMIT, filepaths, (filepath) => this.refreshDependencies(filepath))) {
+            // Nothing to collect
+        }
     }
 
     public static endWatch(): void {
         if (this.endWatchCallback) this.endWatchCallback();
         this.filemap.clear();
+        this.dependents.clear();
+        this.dependencies.clear();
+        this.queue.clear();
+        this.watching = false;
     }
 
     public static async iterate(callback: (filepath: string) => Promise<void>): Promise<void> {
@@ -71,38 +107,121 @@ export class Module {
         await iterator(this.srcDir);
     }
 
-    public static async watch(filepath: string, event: Deno.FsEvent["kind"]): Promise<void> {
-        switch (event) {
-                case "modify": {
-                    try {
-                        await this.process(filepath);
-                    } catch (e) {
-                        console.error(`Error loading module: ${filepath}`);
-                        console.error(e);
-                    }
-                    break;
-                }
-                case "remove": {
-                    this.remove(filepath);
-                    break;
-                }
-                default: return;
+    /**
+     * Handles a watch event for a `*.mod.ts` file. The file is queued, so it runs once per batch of changes.
+     */
+    public static watch(filepath: string, _event: Deno.FsEvent["kind"]): void {
+        this.enqueue(filepath);
+    }
+
+    /**
+     * Handles a watch event for a file that is not a `*.mod.ts` file: every mod file that imports it is run again.
+     * @param filepath The changed file.
+     */
+    public static dependencyChanged(filepath: string): void {
+        this.dependents.get(dependencyKey(filepath))?.forEach((modFile) => this.enqueue(modFile));
+    }
+
+    private static enqueue(filepath: string): void {
+        this.queue.add(filepath);
+        this.draining ??= this.drain();
+    }
+
+    private static async drain(): Promise<void> {
+        while (this.queue.size) {
+            const [filepath] = this.queue;
+            this.queue.delete(filepath);
+
+            try {
+                if (this.exists(filepath)) await this.process(filepath);
+                else this.remove(filepath);
+            } catch (error) {
+                Logger.error(`Error loading module: ${filepath}\n${error}`);
+            }
+        }
+
+        this.draining = undefined;
+    }
+
+    private static exists(filepath: string): boolean {
+        try {
+            return Deno.statSync(filepath).isFile;
+        } catch (_error) {
+            return false;
         }
     }
 
     private static async process(filepath: string, silent?: boolean): Promise<void> {
         if (!filepath.endsWith(".mod.ts")) return;
 
+        const result = await this.run(filepath);
+        if (!result) return;
+
+        this.apply(filepath, result, silent);
+        if (this.watching) await this.refreshDependencies(filepath);
+    }
+
+    /**
+     * Runs a mod file in the daemon.
+     * @returns What its writeables returned, or `undefined` if it failed, which is logged.
+     */
+    private static async run(filepath: string): Promise<WriteableResponse<ModuleResponse>[] | undefined> {
         try {
-            const stat = Deno.statSync(filepath);
-            if (stat.isDirectory) return;
-        } catch (_error) {
-            // Do Nothing
+            return await ModuleManager.run<ModuleResponse>(filepath, await Manifest.Context);
+        } catch (error) {
+            Logger.error(`Cannot run "${filepath}". [${error}]`);
         }
+    }
+
+    /**
+     * Records which local files a mod file imports, so a change to one of them runs the mod file again.
+     * Reads the module graph with `deno info`. If that fails, the previous record is kept.
+     */
+    private static async refreshDependencies(filepath: string): Promise<void> {
+        let dependencies: string[];
 
         try {
-            // Run module file
-            const result = await ModuleManager.run<ModuleResponse>(filepath, await Manifest.Context);
+            const output = await new Deno.Command("deno", {
+                // A file URL, because deno info reads an absolute Windows path (`C:\...`) as a URL with a `c:` scheme.
+                args: ["info", "--json", "--config", "deno.json", path.toFileUrl(path.resolve(filepath)).href],
+                stdout: "piped",
+                stderr: "null",
+            }).output();
+            if (!output.success) return;
+
+            dependencies = localDependencies(JSON.parse(new TextDecoder().decode(output.stdout)));
+        } catch (_error) {
+            return;
+        }
+
+        // The build may have stopped watching while deno info ran.
+        if (this.watching) this.setDependencies(filepath, dependencies);
+    }
+
+    private static setDependencies(filepath: string, dependencies: string[]): void {
+        for (const previous of this.dependencies.get(filepath) ?? []) {
+            const modFiles = this.dependents.get(previous);
+            modFiles?.delete(filepath);
+            if (modFiles?.size === 0) this.dependents.delete(previous);
+        }
+
+        if (!dependencies.length) {
+            this.dependencies.delete(filepath);
+            return;
+        }
+
+        this.dependencies.set(filepath, new Set(dependencies));
+        for (const dependency of dependencies) {
+            if (!this.dependents.has(dependency)) this.dependents.set(dependency, new Set());
+            this.dependents.get(dependency)!.add(filepath);
+        }
+    }
+
+    /**
+     * Writes a mod file's output and removes the output it no longer produces.
+     */
+    private static apply(filepath: string, result: WriteableResponse<ModuleResponse>[], silent?: boolean): void {
+        try {
             if (!silent) Logger.log(`[${Logger.Colors.brightGreen("mode write")}] ${filepath}`);
 
             // Create new filemap entry if needed
@@ -178,11 +297,13 @@ export class Module {
                 // TODO: handled removed composite entries?
             }
         } catch (error) {
-            Logger.error(`Cannot run "${filepath}". [${error}]`);
+            Logger.error(`Cannot write the output of "${filepath}". [${error}]`);
         }
     }
 
     private static remove(filepath: string, silent?: boolean): void {
+        this.setDependencies(filepath, []);
+
         if (!silent) Logger.log(`[${Logger.Colors.brightRed("mode remove")}] "${filepath}"`);
         const cache = this.filemap.get(filepath);
 

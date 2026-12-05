@@ -1,4 +1,5 @@
-import { type WriteableResponse, type ModuleResponse, deepMerge } from "../../core/core.ts";
+import type { WriteableResponse, ModuleResponse } from "../../core/core.ts";
+import { deepMerge } from "../../core/utils/object.ts";
 import { Float } from "../types/float.ts";
 import type { ServerEntityStrict, ServerEntityLoose } from "../types/index.ts";
 import { MinecraftWriteable } from "./minecraft_writeable.ts";

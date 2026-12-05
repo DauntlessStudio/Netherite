@@ -96,7 +96,7 @@ export class Static {
             composites.sounds.ingestDir(src);
             composites.blocks.ingestDir(src);
     
-            await sendToDist(src, Config.Paths.rp.root, ["**/.lang"]);
+            await sendToDist(src, Config.Paths.rp.root, ["**/.lang", "**/*.ts"]);
         } catch (error) {
             Logger.error(String(error));
         }
@@ -181,6 +181,10 @@ export class Static {
             // File doesn't exist
         }
 
+        // Any file can be imported by a *.mod.ts file. Run those again, then handle the file as usual: a file in
+        // scripts/ still rebuilds the script bundle.
+        if (!src.endsWith(".mod.ts")) Module.dependencyChanged(src);
+
         for (const [file, callback] of this.specialFiles.entries()) {
             if (path.globToRegExp(file).test(src)) {
                 callback(src, stat ? "modify" : "remove");
@@ -221,6 +225,9 @@ export class Static {
      * @param stat The source file's info, or null if it was removed.
      */
     private static syncStatic(src: string, stat: Deno.FileInfo | null): void {
+        // TypeScript sources are never copied to the packs, matching a full build.
+        if (src.endsWith(".ts")) return;
+
         const dest = this.getDistFromPath(src);
         if (!dest) return;
 
