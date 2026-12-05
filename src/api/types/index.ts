@@ -26,3 +26,7 @@ export * from "./client_render_controller.ts";
 export * from "./client_language.ts";
 export * from "./skins.ts";
 export * from "./float.ts";
+export * from "./client_particle.ts";
+export * from "./client_material.ts";
+export * from "./server_crafting_item_catalog.ts";
+export * from "./open.ts";

@@ -3,7 +3,7 @@ import type * as types from "../../../api/types/index.ts";
 import { Config } from "../config.ts";
 import type { ProjectOptions } from "../project.ts";
 import { doesPathExist, writeTextToDist } from "../../utils/fileIO.ts";
-import { JSONCParse } from "../../utils/index.ts";
+import { assertFormatVersion, JSONCParse } from "../../utils/index.ts";
 import { parseScriptDependencies, type ScriptDependency } from "../../utils/manifest_deps.ts";
 import { Logger } from "../../utils/logger.ts";
 
@@ -215,13 +215,9 @@ export class Manifest {
      * `latest`), is accepted and dropped.
      */
     public static engineVersion(formatVersion: string): types.ManifestVersion {
-        const parts = formatVersion.split(".").map(Number);
-
-        if (parts.length < 3 || parts.length > 4 || parts.some((part) => !Number.isInteger(part) || part < 0)) {
-            throw new Error(`Invalid format_version "${formatVersion}", expected <major>.<minor>.<patch> such as 1.21.90`);
-        }
-
-        return [parts[0], parts[1], parts[2]];
+        assertFormatVersion(formatVersion);
+        const [major, minor, patch] = formatVersion.split(".").map(Number);
+        return [major, minor, patch];
     }
 
     private static manifestPath(pack: ManifestPack): string {

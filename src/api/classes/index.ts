@@ -16,3 +16,6 @@ export * from "./client_blocks.ts";
 export * from "./client_language.ts";
 export * from "./client_texture.ts";
 export * from "./manifest.ts";
+export * from "./client_particle.ts";
+export * from "./client_material.ts";
+export * from "./server_crafting_item_catalog.ts";

@@ -1,6 +1,6 @@
 import { assert, assertEquals, assertExists } from "@std/assert";
 import * as path from "@std/path";
-import { copyDirSync, JSONCParse } from "../../src/core/utils/fileIO.ts";
+import { copyDirSync, doesPathExist, JSONCParse } from "../../src/core/utils/fileIO.ts";
 
 const repoRoot = path.resolve(path.dirname(path.fromFileUrl(import.meta.url)), "..", "..");
 const fixturesDir = path.join(repoRoot, "tests", "fixtures");
@@ -119,6 +119,42 @@ Deno.test({
                 assertEquals(server?.version, "2.0.0");
             });
 
+            await t.step("particles are written with a namespaced identifier", () => {
+                const particle = readJson(path.join(rp, "particles", "effects", "sparkle.particle.json"));
+                assertEquals(particle.format_version, "1.10.0");
+                assertEquals(particle.particle_effect.description.identifier, "test_fixture:sparkle");
+                assertEquals(particle.particle_effect.components["minecraft:emitter_rate_instant"], { num_particles: 10 });
+            });
+
+            await t.step("entity materials merge module and project definitions, project wins", () => {
+                const materials = readJson(path.join(rp, "materials", "entity.material")).materials;
+                assertEquals(materials.version, "1.0.0");
+                assertEquals(materials["fixture_glow:entity_alphatest"], { "+defines": ["USE_EMISSIVE"] });
+                assertEquals(materials["project_material:entity"], {});
+                assertEquals(materials.shared_material, { "+defines": ["ALPHA_TEST"] });
+                assertEquals(materials["shared_material:entity_alphatest"], undefined);
+                assertEquals(materials["test_fixture_keyword_material:entity_alphatest"], { "+defines": ["ALPHA_TEST"] });
+            });
+
+            await t.step("entity materials have no duplicate keys after keyword replacement", () => {
+                // Parsing keeps only the last of two equal keys, so count them in the raw text.
+                const text = Deno.readTextFileSync(path.join(rp, "materials", "entity.material"));
+                assertEquals(text.match(/"test_fixture_keyword_material:entity_alphatest"/g)?.length, 1, text);
+            });
+
+            await t.step("the crafting item catalog merges groups and drops duplicate items", () => {
+                const catalog = readJson(path.join(bp, "item_catalog", "crafting_item_catalog.json"));
+                assertEquals(catalog.format_version, "1.21.90");
+
+                const categories = catalog["minecraft:crafting_items_catalog"].categories;
+                assertEquals(categories.map((c: { category_name: string }) => c.category_name), ["equipment", "nature"]);
+                assertEquals(categories[0].groups, [{
+                    group_identifier: { name: "test_fixture:itemGroup.name.tools", icon: "test_fixture:static_item" },
+                    items: ["test_fixture:mod_item", "test_fixture:static_item", "test_fixture:project_item"],
+                }]);
+                assertEquals(categories[1].groups, [{ items: ["test_fixture:mod_plant"] }]);
+            });
+
             await t.step("UUIDs are deterministic for the same config", async () => {
                 const first = readJson(path.join(bp, "manifest.json")).header.uuid;
                 await buildFixture(dir);
@@ -229,21 +265,22 @@ netherite.MinecraftServerManifest.fromDefault({
 });
 
 Deno.test({
-    name: "build: a four-part format_version from `netherite init` builds",
+    name: "build: a four-part format_version in netherite.config.ts fails with a fix suggestion",
     sanitizeOps: false,
     sanitizeResources: false,
     fn: async () => {
         const dir = prepareFixture("addon");
 
         try {
-            // `netherite init` writes Mojang's release version (e.g. 1.26.60.5) for "latest".
+            // Projects created before `netherite init` dropped the fourth part have Mojang's release version here.
             const configPath = path.join(dir, "netherite.config.ts");
             Deno.writeTextFileSync(configPath, Deno.readTextFileSync(configPath).replace(`"1.21.90"`, `"1.26.60.5"`));
 
-            await buildFixture(dir);
-
-            const manifest = readJson(bpManifestPath(dir));
-            assertEquals(manifest.header.min_engine_version, [1, 26, 60]);
+            const { success, log } = await runBuild(dir, ["--spinner"]);
+            assertEquals(success, false);
+            assert(log.includes(`netherite.config.ts: Invalid format_version "1.26.60.5"`), log);
+            assert(log.includes(`"1.26.60"`), log);
+            assertEquals(doesPathExist(bpManifestPath(dir)), false);
         } finally {
             await Deno.remove(dir, { recursive: true });
         }
