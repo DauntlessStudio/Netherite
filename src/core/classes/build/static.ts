@@ -1,5 +1,5 @@
 import * as path from "@std/path";
-import { Logger, sendToDist } from "../../utils/index.ts";
+import { DistOwners, Logger, removeIfExists, resolveDistPath, sendToDist } from "../../utils/index.ts";
 import { Config } from "../index.ts";
 import { Script } from "./script.ts";
 import { Module } from "./module.ts";
@@ -36,17 +36,17 @@ export class Static {
                         const subPath = path.join(this.modulePath, entry.name, subEntry.name);
         
                         if (subEntry.isDirectory && this.isInModuleDirectory(subPath, "bp")) {
-                            await this.processBehaviorPath(subPath);
+                            await this.processBehaviorPath(subPath, watch);
                             continue;
                         }
                         
                         if (subEntry.isDirectory && this.isInModuleDirectory(subPath, "rp")) {
-                            await this.processResourcePath(subPath);
+                            await this.processResourcePath(subPath, watch);
                             continue;
                         }
                         
                         if (subEntry.isDirectory && this.isInModuleDirectory(subPath, "skin_pack")) {
-                            await this.processSkinPath(subPath);
+                            await this.processSkinPath(subPath, watch);
                             continue;
                         }
                     }
@@ -57,14 +57,14 @@ export class Static {
         }
 
         if (Config.Options.type === "skin-pack") {
-            await this.processSkinPath(this.skinsPath);
+            await this.processSkinPath(this.skinsPath, watch);
         } else {
             if (Config.Options.include_skin_pack === true) {
-                await this.processSkinPath(this.skinsPath);
+                await this.processSkinPath(this.skinsPath, watch);
             }
             
-            await this.processBehaviorPath(this.behaviorPath);
-            await this.processResourcePath(this.resourcePath);
+            await this.processBehaviorPath(this.behaviorPath, watch);
+            await this.processResourcePath(this.resourcePath, watch);
         }
 
         if (watch) {
@@ -74,19 +74,27 @@ export class Static {
 
     public static endWatch(): void {
         if (this.endWatchCallback) this.endWatchCallback();
+        DistOwners.clear();
     }
 
-    private static async processBehaviorPath(src: string): Promise<void> {
+    /**
+     * While watching, records which source file each dist file was copied from, so mod output doesn't replace it.
+     */
+    private static recorder(watch?: boolean): ((src: string, dest: string) => void) | undefined {
+        return watch ? (src, dest) => DistOwners.add(dest, src) : undefined;
+    }
+
+    private static async processBehaviorPath(src: string, watch?: boolean): Promise<void> {
         try {
             Language.registerBehaviorTextsDir(path.join(src, "texts"));
             composites.crafting_item_catalog.ingestDir(path.join(src, "item_catalog"));
-            await sendToDist(src, Config.Paths.bp.root, ["**/behavior_pack/scripts/", "**/*.ts"]);
+            await sendToDist(src, Config.Paths.bp.root, ["**/behavior_pack/scripts/", "**/*.ts"], this.recorder(watch));
         } catch (error) {
             Logger.error(String(error));
         }
     }
 
-    private static async processResourcePath(src: string): Promise<void> {
+    private static async processResourcePath(src: string, watch?: boolean): Promise<void> {
         try {
             Language.ingestLangFiles(path.join(src, "texts"));
             composites.sound_definitions.ingestDir(path.join(src, "sounds"));
@@ -96,17 +104,17 @@ export class Static {
             composites.sounds.ingestDir(src);
             composites.blocks.ingestDir(src);
     
-            await sendToDist(src, Config.Paths.rp.root, ["**/.lang", "**/*.ts"]);
+            await sendToDist(src, Config.Paths.rp.root, ["**/.lang", "**/*.ts"], this.recorder(watch));
         } catch (error) {
             Logger.error(String(error));
         }
     }
 
-    private static async processSkinPath(src: string): Promise<void> {
+    private static async processSkinPath(src: string, watch?: boolean): Promise<void> {
         try {
             composites.skins.ingestDir(src);
         
-            await sendToDist(src, Config.Paths.skins.root, ["**/*.json", "**/*.lang"]);
+            await sendToDist(src, Config.Paths.skins.root, ["**/*.json", "**/*.lang"], this.recorder(watch));
         } catch (error) {
             Logger.error(String(error));
         }
@@ -228,24 +236,80 @@ export class Static {
         // TypeScript sources are never copied to the packs, matching a full build.
         if (src.endsWith(".ts")) return;
 
-        const dest = this.getDistFromPath(src);
-        if (!dest) return;
+        const distPath = this.getDistFromPath(src);
+        if (!distPath) return;
+        const dest = resolveDistPath(distPath);
 
         if (stat) {
+            DistOwners.add(dest, src);
+
+            // A module file doesn't replace the project's copy, matching the order of a full build
+            if (this.winner(dest) !== path.resolve(src)) return;
+
             try {
                 sendToDist(src, dest);
                 Logger.log(`[${Logger.Colors.green("write")}] ${dest}`);
             } catch (error) {
                 Logger.error(`Failed to write ${dest}: ${error}`);
             }
-        } else {
-            try {
-                Deno.removeSync(dest, { recursive: true });
-                Logger.log(`[${Logger.Colors.red("remove")}] ${dest}`);
-            } catch (_error) {
-                // File already removed
-            }
+            return;
         }
+
+        DistOwners.delete(dest, src);
+
+        // Another source of the same file remains (a module file under a removed project file), so copy it over.
+        if (DistOwners.has(dest)) {
+            this.restore(dest);
+            return;
+        }
+
+        // The source may have been a directory, so release every file copied from inside it as well.
+        const released = [dest];
+        const srcPrefix = path.resolve(src) + path.SEPARATOR;
+        for (const file of DistOwners.pathsUnder(dest)) {
+            for (const source of DistOwners.sources(file)) {
+                if (source.startsWith(srcPrefix)) DistOwners.delete(file, source);
+            }
+            released.push(file);
+        }
+
+        try {
+            if (removeIfExists(dest, { recursive: true })) Logger.log(`[${Logger.Colors.red("remove")}] ${dest}`);
+        } catch (error) {
+            Logger.error(`Failed to remove ${dest}: ${error}`);
+        }
+
+        for (const file of released) this.restore(file);
+    }
+
+    /**
+     * The source whose copy of a dist file wins: a project file over module files.
+     * @param dest The dist file.
+     */
+    private static winner(dest: string): string | undefined {
+        const sources = DistOwners.sources(dest);
+        return sources.find((source) => !source.startsWith(this.modulePath + path.SEPARATOR)) ?? sources.at(-1);
+    }
+
+    /**
+     * Rewrites a dist file after a source of it was removed: from the remaining source with priority, or from the mod
+     * files that produce it, which are run again.
+     * @param dest The dist file, already deleted.
+     */
+    private static restore(dest: string): void {
+        const source = this.winner(dest);
+        if (source) {
+            try {
+                sendToDist(source, dest);
+                Logger.log(`[${Logger.Colors.green("write")}] ${dest}`);
+            } catch (error) {
+                Logger.error(`Failed to write ${dest}: ${error}`);
+            }
+            return;
+        }
+
+        // Includes output inside dest, when a whole directory was removed
+        Module.claimants(dest).forEach((modFile) => Module.rerun(modFile));
     }
 
     private static getBranchRef(): string {

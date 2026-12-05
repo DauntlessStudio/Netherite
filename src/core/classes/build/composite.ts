@@ -1,5 +1,5 @@
 import * as path from "@std/path";
-import { deepMerge, JSONCParse, keywordReplacer, Logger, mergeCraftingItemCatalogs, mergeMaterials, writeTextToDist } from "../../utils/index.ts";
+import { deepMerge, JSONCParse, keywordReplacer, Logger, mergeCraftingItemCatalogs, mergeMaterials, removeIfExists, writeTextToDist } from "../../utils/index.ts";
 import { Config } from "../index.ts";
 import type { ProjectOptions } from "../project.ts";
 import type { ClientItemTexture, ClientTerrainTexture, ClientSounds, ClientSoundDefinitions, ClientBlocks, Skins, ClientMaterials, ServerCraftingItemCatalog } from "../../../api/api.ts";
@@ -87,22 +87,56 @@ export class CompositeJSON<T extends object> {
         }
     }
 
-    public ingestData(data: T): void {
-        let obj = this.fileMap.get("virtual");
-        obj = obj !== undefined ? this.merge(obj, data) : data;
-        this.fileMap.set("virtual", obj);
+    /**
+     * Adds generated data. Data from the same source is merged; generated data always loses to files.
+     * @param source The mod file the data came from. Without one, the data goes into a shared entry.
+     */
+    public ingestData(data: T, source?: string): void {
+        const key = CompositeJSON.virtualKey(source);
+        const obj = this.fileMap.get(key);
+        this.fileMap.set(key, obj !== undefined ? this.merge(obj, data) : data);
+    }
+
+    /**
+     * Replaces everything a mod file contributes. An entry that already exists keeps its place in the merge order.
+     * @param source The mod file.
+     * @param items Its contributions, merged in order. Empty to remove the mod file's entry.
+     * @returns Whether the composite changed, meaning the mod file contributed before or contributes now.
+     */
+    public replaceData(source: string, items: T[]): boolean {
+        const key = CompositeJSON.virtualKey(source);
+
+        if (!items.length) return this.fileMap.delete(key);
+
+        this.fileMap.set(key, items.reduce((acc, v) => this.merge(acc, v)));
+        return true;
+    }
+
+    private static virtualKey(source?: string): string {
+        return source === undefined ? "virtual" : `virtual:${source}`;
     }
 
     public build(): void {
-        if (this.fileMap.size > 0) {
-            // Keywords are resolved before merging, so `$NAMESPACE_glow` from a module and `my_ns_glow` in the project
-            // are recognised as the same key instead of both being written as `my_ns_glow`.
-            const options = Config.Options;
-            const obj = this.fileMap.values()
-                .map((value) => resolveKeywords(value, options) as T)
-                .reduce((acc, v) => this.merge(acc, v));
-            writeTextToDist(this.OutPath, JSON.stringify(obj, null, "\t"));
+        if (this.fileMap.size === 0) {
+            // The last contributor is gone, so the output must go too.
+            removeIfExists(this.OutPath);
+            return;
         }
+
+        // Generated data merges first so files override it, whatever order the entries were added in.
+        const entries = this.fileMap.entries().toArray();
+        const ordered = [
+            ...entries.filter(([key]) => key.startsWith("virtual")),
+            ...entries.filter(([key]) => !key.startsWith("virtual")),
+        ];
+
+        // Keywords are resolved before merging, so `$NAMESPACE_glow` from a module and `my_ns_glow` in the project
+        // are recognised as the same key instead of both being written as `my_ns_glow`.
+        const options = Config.Options;
+        const obj = ordered
+            .map(([, value]) => resolveKeywords(value, options) as T)
+            .reduce((acc, v) => this.merge(acc, v));
+        writeTextToDist(this.OutPath, JSON.stringify(obj, null, "\t"));
     }
 
     public buildSource(): void {

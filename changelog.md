@@ -16,6 +16,9 @@
 - Fixed merged files (such as `item_texture.json`, `terrain_texture.json` and `entity.material`) writing the same key twice when one source used a keyword (`$NAMESPACE_glow`) and another the resolved value (`my_ns_glow`). Keywords are now replaced before merging.
 - Security: output from `*.mod.ts` files can no longer be written to, or deleted from, anywhere outside its pack in `dist`. An endpoint must start with `BP/` or `RP/` and stay inside that pack, so `../` in an identifier or a custom endpoint is rejected. Language names must be known languages, such as `en_US`. When a mod file returns an invalid output, its whole output is rejected with an error and nothing from it is written.
 - `namespace` in `netherite.config.ts` may only contain letters, numbers, `_`, `.` and `-`, and neither part of it can be `.` or `..`. Any other value fails the build with an error.
+- In `netherite build --watch`, a `*.mod.ts` file that stops producing a file no longer logs an error if that file was already deleted from `dist`.
+- In `netherite build --watch`, entries a `*.mod.ts` file stops adding to a merged file (such as `item_texture.json`, `blocks.json` or `sound_definitions.json`) are now removed, including when the mod file is deleted. Previously they stayed until the build was restarted, and running a mod file again could add its entries twice.
+- In `netherite build --watch`, files in `src/` now keep priority over `*.mod.ts` output for the same path, as in a full build. A mod file no longer overwrites them, and no longer deletes them when it stops producing that path. Deleting the file from `src/` writes the mod file's output in its place.
 ## [1.2.1] - 09/9/2026
 - Fixed issue where the `netherite build --obfuscated` flag wasn't processed.
 - Fixed issue where `netherite package update` did not properfly fetch the package state making it difficult to install the latest package correctly.

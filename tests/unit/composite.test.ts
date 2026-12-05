@@ -1,4 +1,4 @@
-import { assertEquals } from "@std/assert";
+import { assertEquals, assertThrows } from "@std/assert";
 import * as path from "@std/path";
 // Import through the classes index: importing composite.ts directly first trips a circular-import ordering issue.
 import { CompositeJSON, Config } from "../../src/core/classes/index.ts";
@@ -76,5 +76,62 @@ Deno.test("CompositeJSON applies keyword replacement on output", async () => {
 
         assertEquals(readOutput(composite).resource_pack_name, Config.Options.namespace);
         assertEquals(composite.OutPath.startsWith(Config.Paths.rp.root), true);
+    });
+});
+
+Deno.test("CompositeJSON replaces a mod file's contributions and drops them when it stops contributing", async () => {
+    useTestOptions();
+
+    await withTempCwd(() => {
+        const composite = new CompositeJSON<Texture>("**/textures/test_texture.json", "RP/textures/test_texture.json");
+        composite.replaceData("a.mod.ts", [{ texture_data: { old: { textures: "textures/old" } } }]);
+        composite.replaceData("b.mod.ts", [{ texture_data: { b: { textures: "textures/b" } } }]);
+        composite.build();
+
+        // Rerun of a.mod.ts with a renamed entry: the old one is gone, not stacked
+        assertEquals(composite.replaceData("a.mod.ts", [{ texture_data: { renamed: { textures: "textures/new" } } }]), true);
+        composite.build();
+        assertEquals(readOutput(composite).texture_data, {
+            renamed: { textures: "textures/new" },
+            b: { textures: "textures/b" },
+        });
+
+        assertEquals(composite.replaceData("b.mod.ts", []), true);
+        assertEquals(composite.replaceData("never.mod.ts", []), false);
+        composite.build();
+        assertEquals(readOutput(composite).texture_data, { renamed: { textures: "textures/new" } });
+    });
+});
+
+Deno.test("CompositeJSON removes its output when the last contributor is gone", async () => {
+    useTestOptions();
+
+    await withTempCwd(() => {
+        const composite = new CompositeJSON<Texture>("**/textures/test_texture.json", "RP/textures/test_texture.json");
+        composite.replaceData("a.mod.ts", [{ texture_data: {} }]);
+        composite.build();
+        Deno.statSync(composite.OutPath);
+
+        composite.replaceData("a.mod.ts", []);
+        composite.build();
+        assertThrows(() => Deno.statSync(composite.OutPath), Deno.errors.NotFound);
+    });
+});
+
+Deno.test("CompositeJSON keeps project files over mod data added later", async () => {
+    useTestOptions();
+
+    await withTempCwd((dir) => {
+        const texturesDir = path.join(dir, "src", "resource_pack", "textures");
+        Deno.mkdirSync(texturesDir, { recursive: true });
+        Deno.writeTextFileSync(path.join(texturesDir, "test_texture.json"), `{ "texture_data": { "shared": { "textures": "textures/from_file" } } }`);
+
+        const composite = new CompositeJSON<Texture>("**/textures/test_texture.json", "RP/textures/test_texture.json");
+        composite.ingestDir(texturesDir);
+        // A mod file added while watching is inserted after the project file
+        composite.replaceData("new.mod.ts", [{ texture_data: { shared: { textures: "textures/from_mod" } } }]);
+        composite.build();
+
+        assertEquals(readOutput(composite).texture_data, { shared: { textures: "textures/from_file" } });
     });
 });
