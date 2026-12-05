@@ -19,6 +19,7 @@
 - In `netherite build --watch`, a `*.mod.ts` file that stops producing a file no longer logs an error if that file was already deleted from `dist`.
 - In `netherite build --watch`, entries a `*.mod.ts` file stops adding to a merged file (such as `item_texture.json`, `blocks.json` or `sound_definitions.json`) are now removed, including when the mod file is deleted. Previously they stayed until the build was restarted, and running a mod file again could add its entries twice.
 - In `netherite build --watch`, files in `src/` now keep priority over `*.mod.ts` output for the same path, as in a full build. A mod file no longer overwrites them, and no longer deletes them when it stops producing that path. Deleting the file from `src/` writes the mod file's output in its place.
+- In `netherite build --watch`, files inside a folder created or moved into `src/` (such as a pasted folder) are now copied to `dist`. On Linux, files written into a new folder right after it was created were missed.
 ## [1.2.1] - 09/9/2026
 - Fixed issue where the `netherite build --obfuscated` flag wasn't processed.
 - Fixed issue where `netherite package update` did not properfly fetch the package state making it difficult to install the latest package correctly.

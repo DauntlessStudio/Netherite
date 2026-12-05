@@ -149,11 +149,14 @@ export class Static {
     private static async watch(): Promise<void> {
         let debounceHandler: NodeJS.Timeout | undefined;
         const changedPaths = new Set<string>();
+        /** Paths that were created or moved in, which may be directories with files that have no events of their own. */
+        const addedPaths = new Set<string>();
 
         let currentBranchRef = this.getBranchRef() ;
 
         const sync = (event: Deno.FsEvent) => {
             event.paths.forEach(path => changedPaths.add(path));
+            if (event.kind === "create" || event.kind === "rename") event.paths.forEach(path => addedPaths.add(path));
 
             clearTimeout(debounceHandler);
             debounceHandler = setTimeout(() => {
@@ -163,9 +166,15 @@ export class Static {
                     Logger.log(`[${Logger.Colors.green("git")}] Detected change from ${currentBranchRef} to ${newBranchRef}. Rebuilding...`);
                     currentBranchRef = newBranchRef;
                     changedPaths.clear();
+                    addedPaths.clear();
                     Project.rebuild();
                     return;
                 }
+
+                // On Linux a new directory is only watched after its own event, so files written into it right away
+                // (a pasted folder, or `mkdir -p` and a write) never get one. Sync everything inside it instead.
+                addedPaths.forEach((added) => this.filesIn(added).forEach((file) => changedPaths.add(file)));
+                addedPaths.clear();
 
                 changedPaths.forEach(Static.syncPath.bind(Static));
                 changedPaths.clear();
@@ -178,6 +187,24 @@ export class Static {
         for await (const event of watcher) {
             sync(event);
         }
+    }
+
+    /**
+     * Every file inside a directory, at any depth. Empty if `dir` is not a directory.
+     */
+    private static filesIn(dir: string): string[] {
+        let entries: Deno.DirEntry[];
+        try {
+            entries = Deno.readDirSync(dir).toArray();
+        } catch (_error) {
+            return [];
+        }
+
+        return entries.flatMap((entry) => {
+            const entryPath = path.join(dir, entry.name);
+            if (entry.isDirectory) return this.filesIn(entryPath);
+            return entry.isFile ? [entryPath] : [];
+        });
     }
 
     private static syncPath(src: string): void {
