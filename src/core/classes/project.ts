@@ -87,6 +87,9 @@ export class Project {
         } catch (error) {
             if (options?.silent !== true) Logger.Spinner.fail("Build Failed");
             Logger.error(String(error));
+            // The daemon already ran netherite.config.ts. Deno.exit skips the CLI's cleanup, and on Linux a daemon
+            // left running keeps the inherited stdout/stderr open, so anything waiting for them never finishes.
+            ModuleManager.shutdown();
             Deno.exit(1);
         }
 
