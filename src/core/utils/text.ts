@@ -16,10 +16,19 @@ export function capitalize(text: string): string {
     return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-export function keywordReplacer(content: string, options: ProjectOptions): string {
+/**
+ * Build state that is not part of the project's config but is still exposed as a keyword.
+ */
+export interface KeywordContext {
+    /** Replaces `$BETA`. Set by `--beta` on `build`/`export`, and always true for `netherite test`. */
+    beta?: boolean;
+}
+
+export function keywordReplacer(content: string, options: ProjectOptions, context: KeywordContext = {}): string {
     const path = options.namespace.replace(/_/, "/");
 
     const modifiedContent = content
+    .replace(/\$BETA/g, String(context.beta ?? false))
     .replace(/\$FORMATVERSION/g, options.format_version)
     .replace(/\$ENVIRONMENT/g, options.environment)
     .replace(/\$NAMESPACE/g, options.namespace)

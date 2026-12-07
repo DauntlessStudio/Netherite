@@ -9,6 +9,55 @@ import { Logger } from "../utils/logger.ts";
 export type ProjectType = "world"|"add-on"|"skin-pack";
 export type EnvironmentType = "development" | "production";
 
+/**
+ * Hides Creator Tools validation results from `netherite validate`.
+ * Every field that is given must match; omitted fields match anything.
+ */
+export interface ValidateIgnore {
+    /** The generator that reported the issue, the first part of its id, such as `JSONF` in `JSONF,401`. */
+    generator: string;
+    /** The check number within the generator, the second part of its id, such as `401` in `JSONF,401`. */
+    index?: number;
+    /** A glob matched against the reported file path, such as `**\/entities/*.json`. */
+    path?: string;
+    /** Why the issue is ignored. Printed with the results. */
+    reason?: string;
+}
+
+/**
+ * Options for `netherite validate`.
+ */
+export interface ValidateOptions {
+    /** The Creator Tools validation suite. Defaults to `addon` for add-ons and `main` otherwise. */
+    suite?: "main" | "addon" | "currentplatform" | "all";
+    /** The lowest severity that fails validation. Defaults to `error`. */
+    fail_on?: "error" | "warning";
+    /** Issues that are always ignored. */
+    ignore?: ValidateIgnore[];
+    /** Named groups of extra ignore rules, chosen with `netherite validate --profile <name>`. */
+    profiles?: Record<string, ValidateIgnore[]>;
+}
+
+/**
+ * Options for `netherite test`.
+ */
+export interface TestOptions {
+    /**
+     * Agrees to the Minecraft EULA (https://www.minecraft.net/eula) for GameTest runs of this project, locally and in CI.
+     * Downloading and running Bedrock Dedicated Server requires it. `netherite setup-tests` and `netherite ci` ask and set it.
+     */
+    accept_eula?: boolean;
+    /**
+     * The Bedrock Dedicated Server build to run, such as `1.21.90.3`, or `latest`/`preview`.
+     * Defaults to the newest build of `format_version`.
+     */
+    bds_version?: string;
+    /** GameTest tags to run with `gametest runset`. Defaults to every test. */
+    tags?: string[];
+    /** Fails the run when the tests have not finished after this many seconds. Defaults to 600. */
+    timeout_seconds?: number;
+}
+
 interface ProjectOptionsBase {
     type: ProjectType;
     name: string;
@@ -18,6 +67,10 @@ interface ProjectOptionsBase {
     uuid: string;
     version: `${number}.${number}.${number}`;
     vibrant_visuals?: boolean;
+    /** Options for `netherite validate`. */
+    validate?: ValidateOptions;
+    /** Options for `netherite test`. */
+    tests?: TestOptions;
 };
 
 interface ProjectOptionsWorld extends ProjectOptionsBase {

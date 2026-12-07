@@ -6,6 +6,9 @@ import { Command } from "../command.ts";
 import type { CommandData } from "../command.ts";
 import { addLabelsToRepo, getNewRepoOwner, publishToGitHub, type GitHubPublishData } from "../utils/github.ts";
 import { installNetherite } from "../utils/install.ts";
+import { writeWorkflows } from "../utils/ci.ts";
+import { setupTests } from "../utils/tests.ts";
+import { acceptEulaForProject, EULA_HINT } from "../utils/eula.ts";
 
 interface InitCommandData extends CommandData {
     options: {
@@ -17,6 +20,8 @@ interface InitCommandData extends CommandData {
         skinpack?: boolean;
         vibrant_visuals?: boolean;
         publish?: boolean;
+        ci?: boolean;
+        "accept-eula"?: boolean;
     }
 }
 
@@ -24,7 +29,7 @@ new Command<InitCommandData>({
 	name: "init",
 	parse: {
 		string: ["name", "author", "namespace", "format_version", "type"],
-        boolean: ["skinpack", "vibrant_visuals"],
+        boolean: ["skinpack", "vibrant_visuals", "ci", "accept-eula"],
         // --no-skinpack / --no-vibrant_visuals answer "no" without prompting.
         negatable: ["publish", "skinpack", "vibrant_visuals"],
         // Leave these undefined when omitted (instead of false) so the user is prompted.
@@ -82,14 +87,41 @@ new Command<InitCommandData>({
                 type: "boolean",
                 description: "Use --no-publish if you don't want a prompt to publish to GitHub",
                 optional: true,
+            },
+            ci: {
+                type: "boolean",
+                description: "Add the GitHub Actions workflows and the GameTest suite, like netherite ci",
+                optional: true,
+            },
+            "accept-eula": {
+                type: "boolean",
+                description: "With --ci, agree to the Minecraft EULA (https://www.minecraft.net/eula) for the project's test runs, including CI. Sets tests.accept_eula in netherite.config.ts. When every project flag is given, init never asks",
+                optional: true,
             }
 		},
 	},
 	async action(_args) {
         await versionCheck();
+        // Only ask about the EULA when init is already asking questions: a run with every flag must not wait for input.
+        const interactive = needsPrompt(_args);
         const projectOptions = await getProjectBuildData(_args);
 
 		await Project.init(projectOptions);
+
+        if (_args.options.ci) {
+            await writeWorkflows(["scripts", "validate", "gametest"]);
+            if (Config.Options.type !== "skin-pack") {
+                try {
+                    await setupTests();
+                } catch (error) {
+                    Logger.warn(`The GameTest suite was not added: ${error instanceof Error ? error.message : error} Run netherite setup-tests to try again.`);
+                }
+
+                if (!acceptEulaForProject({ flag: _args.options["accept-eula"], ask: interactive })) {
+                    Logger.log(`GameTests need your agreement to the Minecraft EULA before they run. ${EULA_HINT}`);
+                }
+            }
+        }
 
         // If user didn't explicitly use --no-publish
         if (_args.options.publish || _args.options.publish === undefined) {
@@ -115,10 +147,18 @@ new Command<InitCommandData>({
         const validSkinpack = _args.options.skinpack === undefined || (typeof _args.options.skinpack === "boolean");
         const validVibrantVisuals = _args.options.vibrant_visuals === undefined || (typeof _args.options.vibrant_visuals === "boolean");
         const validPublish = _args.options.publish === undefined || (typeof _args.options.publish === "boolean");
+        const validCi = _args.options.ci === undefined || (typeof _args.options.ci === "boolean");
+        const validEula = _args.options["accept-eula"] === undefined || (typeof _args.options["accept-eula"] === "boolean");
 
-		return validName && validAuthor && validNamespace && validFormatVersion && validType && validSkinpack && validPublish && validVibrantVisuals;
+		return validName && validAuthor && validNamespace && validFormatVersion && validType && validSkinpack && validPublish && validVibrantVisuals && validCi && validEula;
 	},
 }).register();
+
+/** Whether getProjectBuildData will prompt for a project option the flags left out. */
+export function needsPrompt(args: InitCommandData): boolean {
+    const { name, author, namespace, format_version, type, vibrant_visuals, skinpack } = args.options;
+    return !name || !author || !namespace || !format_version || !type || vibrant_visuals === undefined || (type === "world" && skinpack === undefined);
+}
 
 async function versionCheck(): Promise<void> {
     try {

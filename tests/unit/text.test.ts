@@ -34,3 +34,8 @@ Deno.test("capitalize uppercases only the first character", () => {
 Deno.test("formatText title-cases and replaces separators", () => {
     assertEquals(formatText("  iron_SWORD  ", [/_/g]), "Iron Sword");
 });
+
+Deno.test("keywordReplacer replaces $BETA from the build context", () => {
+    assertEquals(keywordReplacer("beta=$BETA", TEST_OPTIONS), "beta=false");
+    assertEquals(keywordReplacer("beta=$BETA", TEST_OPTIONS, { beta: true }), "beta=true");
+});
