@@ -2,6 +2,8 @@ import { Command, type CommandData } from "../command.ts";
 import { Config } from "../../core/classes/index.ts";
 import { Logger } from "../../core/utils/index.ts";
 import { writeWorkflows } from "../utils/ci.ts";
+import { setupTests } from "../utils/tests.ts";
+import { acceptEulaForProject, EULA_HINT } from "../utils/eula.ts";
 import type { CiJob } from "../../templates/ci/workflows.ts";
 
 interface CiCommandData extends CommandData {
@@ -11,14 +13,15 @@ interface CiCommandData extends CommandData {
         gametest?: boolean;
         all?: boolean;
         force?: boolean;
+        "accept-eula"?: boolean;
     }
 }
 
 export default new Command<CiCommandData>({
     name: "ci",
     usage: {
-        description: "Adds GitHub Actions workflows that check the project's scripts, validate it with Minecraft Creator Tools and run its GameTests. Without a job flag, all three are added",
-        usage: "[--scripts --validate --gametest --force]",
+        description: "Adds GitHub Actions workflows that check the project's scripts, validate it with Minecraft Creator Tools and run its GameTests. Without a job flag, all three are added. The GameTest job also adds the test suite, like netherite setup-tests",
+        usage: "[--scripts --validate --gametest --force --accept-eula]",
         flags: {
             scripts: {
                 type: "boolean",
@@ -40,10 +43,15 @@ export default new Command<CiCommandData>({
                 description: "Overwrite workflow files that already exist",
                 optional: true,
             },
+            "accept-eula": {
+                type: "boolean",
+                description: "With the GameTest workflow, agree to the Minecraft EULA (https://www.minecraft.net/eula) for this project's test runs, including CI, without asking. Sets tests.accept_eula in netherite.config.ts",
+                optional: true,
+            },
         },
     },
     parse: {
-        boolean: ["scripts", "validate", "gametest", "all", "force"],
+        boolean: ["scripts", "validate", "gametest", "all", "force", "accept-eula"],
     },
     validateArgs(_args) {
         return Object.values(_args.options).every((value) => typeof value === "boolean");
@@ -62,9 +70,19 @@ export default new Command<CiCommandData>({
         }
 
         if (jobs.includes("gametest") && Config.Options.type !== "skin-pack") {
+            try {
+                // Never replace tests the user wrote: --force only applies to the workflows.
+                await setupTests();
+            } catch (error) {
+                Logger.error(`The GameTest suite was not added: ${error instanceof Error ? error.message : error} Run netherite setup-tests to try again.`);
+                Deno.exit(1);
+            }
+
+            const accepted = acceptEulaForProject({ flag: _args.options["accept-eula"], ask: true });
+
             Logger.log("");
-            Logger.log("GameTests need a test suite (netherite setup-tests), and the repository variable MINECRAFT_EULA_ACCEPTED=true");
-            Logger.log("to agree to the Minecraft EULA (https://www.minecraft.net/eula). Add the run-gametests label to a pull request to run them.");
+            if (!accepted) Logger.log(`GameTests need your agreement to the Minecraft EULA before they run. ${EULA_HINT}`);
+            Logger.log(`Add the run-gametests label to a pull request to run them.`);
         }
     },
 }).register();

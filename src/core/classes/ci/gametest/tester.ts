@@ -5,9 +5,9 @@ import { Project } from "../../project.ts";
 import { BdsConsoleRunner } from "./bds.ts";
 import { DEFAULT_TAG, type GameTestResult, type GameTestRunner, toJUnit } from "./runner.ts";
 import { currentPlatform, gameVersionOfModule, resolveBdsBuild } from "./version.ts";
+import { EULA_ENV, EULA_URL, eulaSource } from "./eula.ts";
 
-export const EULA_URL = "https://www.minecraft.net/eula";
-export const EULA_ENV = "MINECRAFT_EULA_ACCEPTED";
+export { EULA_ENV, EULA_URL } from "./eula.ts";
 
 /** Where results are written, relative to the project. */
 export const RESULTS_FILE = "dist/test-results.xml";
@@ -17,7 +17,13 @@ const DEFAULT_TIMEOUT_SECONDS = 600;
 const IDLE_MS = 60_000;
 
 export interface TestRunOptions {
+    /** The user passed --accept-eula. */
     acceptEula?: boolean;
+    /**
+     * Called when neither the flag, the environment nor `tests.accept_eula` agree to the EULA.
+     * Returns whether the user agreed (the CLI asks in a terminal and saves the answer).
+     */
+    onEulaRequired?: () => boolean;
     /** Overrides `tests.tags`. */
     tags?: string[];
     /** Prints the server console. */
@@ -26,28 +32,22 @@ export interface TestRunOptions {
 }
 
 /**
- * Whether the user agreed to the Minecraft EULA, which downloading and running Bedrock Dedicated Server requires.
- */
-export function eulaAccepted(flag?: boolean): boolean {
-    return flag === true || Deno.env.get(EULA_ENV)?.toLowerCase() === "true";
-}
-
-/**
  * Builds the project with `$BETA` on and runs its GameTests on Bedrock Dedicated Server.
  */
 export class Tester {
     public static async run(options: TestRunOptions = {}): Promise<GameTestResult> {
-        if (!eulaAccepted(options.acceptEula)) {
-            throw new Error(
-                `Running GameTests downloads and runs Minecraft Bedrock Dedicated Server, which requires agreeing to the Minecraft EULA (${EULA_URL}) and Privacy Policy. ` +
-                `Pass --accept-eula, or set ${EULA_ENV}=true (in GitHub, as a repository variable).`,
-            );
-        }
-
         Config.Beta = true;
+        // The build reads netherite.config.ts, and downloads nothing.
         await Project.build({ environment: "development", ignoreSymlinks: true });
 
         if (Config.Options.type === "skin-pack") throw new Error("Skin packs have no scripts to test.");
+
+        if (!eulaSource(options.acceptEula, Config.Options.tests?.accept_eula) && !options.onEulaRequired?.()) {
+            throw new Error(
+                `Running GameTests downloads and runs Minecraft Bedrock Dedicated Server, which requires agreeing to the Minecraft EULA (${EULA_URL}) and Privacy Policy. ` +
+                `Set tests.accept_eula: true in netherite.config.ts, pass --accept-eula, or set ${EULA_ENV}=true.`,
+            );
+        }
 
         const tests = Config.Options.tests ?? {};
         const formatVersion = Config.Options.format_version;

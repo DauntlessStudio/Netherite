@@ -330,7 +330,7 @@ netherite ci --scripts       # only the checks you name: --scripts, --validate, 
 netherite ci --force         # replace workflow files that already exist
 ```
 
-It writes a reusable workflow per check to `.github/workflows/`, plus `netherite-ci.yml`, which runs the quick checks on pull requests and on pushes to `main` and `release/**`. Each check can also be run on its own from the Actions tab. The workflows run the Netherite version in your project's `deno.json`. Run `netherite init --ci` to add them to a new project.
+It writes a reusable workflow per check to `.github/workflows/`, plus `netherite-ci.yml`, which runs the quick checks on pull requests and on pushes to `main` and `release/**`. Each check can also be run on its own from the Actions tab. The workflows run the Netherite version in your project's `deno.json`. Deno skips versions published in the last 24 hours by default ([minimum dependency age](https://docs.deno.com/go/minimum-dependency-age)), so when that version is newer than a day, the setup step installs the project's dependencies once, allowing only what was published up to that Netherite release. Projects that set `minimumDependencyAge` in `deno.json` keep their own policy. Run `netherite init --ci` to add them to a new project. When the GameTest workflow is included, `netherite ci` and `netherite init --ci` also add the test suite, as `netherite setup-tests` does; test files that already exist are kept, even with `--force`.
 
 Every check is also a command you can run locally:
 
@@ -363,7 +363,7 @@ netherite.config({
 A rule matches when every field it gives matches: `generator`, the check `index`, and a `path` glob against the reported file. `profiles` are extra groups of rules for a development phase, picked with `--profile` (comma-separated for several). Ignored results are counted in the output with their reasons. The command exits with `1` when results at or above `fail_on` remain, and `2` when validation could not run. `--verbose` also shows recommendations and info results.
 
 ### GameTests
-GameTests run inside Minecraft with the [GameTest framework](https://learn.microsoft.com/minecraft/creator/documents/gametestgettingstarted). `netherite setup-tests` adds a suite to your project:
+GameTests run inside Minecraft with the [GameTest framework](https://learn.microsoft.com/minecraft/creator/documents/gametestgettingstarted). `netherite setup-tests` adds a suite to your project (`netherite ci` does this too when it adds the GameTest workflow):
 - `@minecraft/server-gametest` in `deno.json`, at the version published for your `format_version`.
 - `src/behavior_pack/tests/` with an example test and a README on writing tests, including how a module adds its own suite (`src/modules/<Module>/tests/index.ts`).
 - `import "../tests/index.ts";` at the top of `main.ts`. That file loads the tests only when `$BETA` is true, so released packs don't contain them.
@@ -372,20 +372,28 @@ GameTests run inside Minecraft with the [GameTest framework](https://learn.micro
 
 ```ts
 tests: {
+    accept_eula: true,        // agree to the Minecraft EULA for this project's test runs, see below
     tags: ["smoke"],          // gametest runset tags. Default: suite:all, every test
     bds_version: "latest",    // or "preview", or a version such as 1.21.90.3. Default: the newest build of format_version
     timeout_seconds: 600,
 },
 ```
 
-Running the server means agreeing to the [Minecraft EULA](https://www.minecraft.net/eula) and Privacy Policy, so `netherite test` needs `--accept-eula` or the environment variable `MINECRAFT_EULA_ACCEPTED=true`. The server runs on Windows and x86-64 Linux.
+Running the server means agreeing to the [Minecraft EULA](https://www.minecraft.net/eula) and the [Microsoft Privacy Statement](https://privacy.microsoft.com/privacystatement). `netherite setup-tests`, `netherite ci` and `netherite init --ci` ask once in a terminal, and a yes sets `tests.accept_eula: true` in `netherite.config.ts`. Committing that records that the project's owner agrees for every test run of the project, local and in CI. Anyone who doesn't want that in the repository can leave it out and agree per run instead. `netherite test` accepts, in order:
+1. `--accept-eula` (also on `setup-tests`, `ci` and `init --ci`, where it sets `tests.accept_eula` without asking),
+2. the environment variable `MINECRAFT_EULA_ACCEPTED=true`,
+3. `tests.accept_eula: true`.
+
+Without any of these it asks in a terminal and exits with `2` otherwise. Netherite never agrees for you: nothing is set until you type yes or pass one of the options above. `netherite init` only asks when it is already prompting for project options, so a run with every flag never waits for input.
+
+The server runs on Windows and x86-64 Linux.
 
 GameTests take longer than the other checks, so `netherite-gametest.yml` only runs:
 - by hand, from the Actions tab,
 - on pull requests with the `run-gametests` label (on every push while the label is on),
 - on pushes to `release/**` branches.
 
-To set it up, add the repository variable `MINECRAFT_EULA_ACCEPTED` with the value `true`. To use a self-hosted runner, set the repository variable `NETHERITE_GAMETEST_RUNNER` to its label. To try an unreleased Netherite build in the workflows, set `NETHERITE_CLI` to the arguments for `deno run -A`, such as `--config <checkout>/deno.json <checkout>/src/cli/cli.ts`.
+The job runs once `tests.accept_eula` is set, or the repository variable `MINECRAFT_EULA_ACCEPTED` is `true`. To use a self-hosted runner, set the repository variable `NETHERITE_GAMETEST_RUNNER` to its label. To try an unreleased Netherite build in the workflows, set `NETHERITE_CLI` to the arguments for `deno run -A`, such as `--config <checkout>/deno.json <checkout>/src/cli/cli.ts`.
 
 The console lines `netherite test` reads are not documented by Mojang. The approach follows the open-source [bds-runner](https://github.com/bedrock-core/bds-runner) and [bedrock-addon-helper](https://github.com/KurtThiemann/bedrock-addon-helper) projects.
 

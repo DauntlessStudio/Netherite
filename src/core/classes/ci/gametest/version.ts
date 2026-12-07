@@ -153,10 +153,49 @@ export function pickGametestVersion(formatVersion: string, versions: string[]): 
     return best ? { version: best.version, exact: false } : undefined;
 }
 
-/** Fetches the published versions of an npm package. */
-export async function npmVersions(name: string, fetchFn: Fetch = fetch): Promise<string[]> {
+export interface NpmRelease {
+    version: string;
+    /** Publish time in milliseconds, when the registry lists it. */
+    published?: number;
+}
+
+/** Fetches the published versions of an npm package, with their publish times. */
+export async function npmReleases(name: string, fetchFn: Fetch = fetch): Promise<NpmRelease[]> {
     const response = await fetchFn(`https://registry.npmjs.org/${name}`);
     if (!response.ok) throw new Error(`npm returned ${response.status} for ${name}`);
-    const json: { versions: Record<string, unknown> } = await response.json();
-    return Object.keys(json.versions);
+    const json: { versions: Record<string, unknown>; time?: Record<string, string> } = await response.json();
+    return Object.keys(json.versions).map((version) => {
+        const published = Date.parse(json.time?.[version] ?? "");
+        return Number.isNaN(published) ? { version } : { version, published };
+    });
+}
+
+/** Deno's default minimum dependency age since Deno 2.9. */
+export const DEFAULT_MIN_DEPENDENCY_AGE_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * How old a version of `specifier` must be before Deno installs it, from deno.json's `minimumDependencyAge`
+ * (minutes, an ISO-8601 duration, a cutoff date, or `{ age, exclude }`). Unknown values count as Deno's default.
+ * @see https://docs.deno.com/go/minimum-dependency-age
+ */
+export function minimumDependencyAgeMs(setting: unknown, specifier: string, now: number = Date.now()): number {
+    if (setting === undefined || setting === null) return DEFAULT_MIN_DEPENDENCY_AGE_MS;
+    if (typeof setting === "object") {
+        const { age, exclude } = setting as { age?: unknown; exclude?: unknown };
+        if (Array.isArray(exclude) && exclude.includes(specifier)) return 0;
+        return minimumDependencyAgeMs(age, specifier, now);
+    }
+    if (typeof setting === "number") return Math.max(0, setting) * 60_000;
+    if (typeof setting !== "string") return DEFAULT_MIN_DEPENDENCY_AGE_MS;
+
+    if (/^\d+$/.test(setting)) return Number(setting) * 60_000;
+
+    const duration = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(setting);
+    if (duration && setting !== "P" && !setting.endsWith("T")) {
+        const [, days, hours, minutes, seconds] = duration.map((part) => Number(part ?? 0));
+        return (((days * 24 + hours) * 60 + minutes) * 60 + seconds) * 1000;
+    }
+
+    const cutoff = Date.parse(setting);
+    return Number.isNaN(cutoff) ? DEFAULT_MIN_DEPENDENCY_AGE_MS : Math.max(0, now - cutoff);
 }

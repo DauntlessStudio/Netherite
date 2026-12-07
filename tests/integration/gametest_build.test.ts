@@ -2,7 +2,7 @@ import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import * as path from "@std/path";
 import { doesPathExist, JSONCParse } from "../../src/core/utils/fileIO.ts";
 import { TemplateFile } from "../../src/templates/index.ts";
-import { addTestsImport } from "../../src/cli/commands/setup-tests.ts";
+import { addTestsImport } from "../../src/cli/utils/tests.ts";
 import { prepareFixture, repoRoot } from "../helpers/fixture.ts";
 import { useTestOptions } from "../helpers/options.ts";
 

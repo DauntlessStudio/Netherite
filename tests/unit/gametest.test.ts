@@ -10,6 +10,8 @@ import {
     compareVersions,
     type Fetch,
     gameVersionOfModule,
+    minimumDependencyAgeMs,
+    npmReleases,
     pickGametestVersion,
     resolveBdsBuild,
 } from "../../src/core/classes/ci/gametest/version.ts";
@@ -158,4 +160,24 @@ Deno.test("resolveBdsBuild honours tests.bds_version", async () => {
 
 Deno.test("resolveBdsBuild explains how to fix a format_version with no server", async () => {
     await assertRejects(() => resolveBdsBuild("1.0.0", undefined, "linux", stubFetch([])), Error, "Set tests.bds_version");
+});
+
+Deno.test("minimumDependencyAgeMs reads deno.json's minimumDependencyAge like Deno", () => {
+    const day = 24 * 60 * 60 * 1000;
+    const spec = "npm:@minecraft/server-gametest";
+    assertEquals(minimumDependencyAgeMs(undefined, spec), day);
+    assertEquals(minimumDependencyAgeMs(0, spec), 0);
+    assertEquals(minimumDependencyAgeMs("0", spec), 0);
+    assertEquals(minimumDependencyAgeMs(120, spec), 2 * 60 * 60 * 1000);
+    assertEquals(minimumDependencyAgeMs("P3D", spec), 3 * day);
+    assertEquals(minimumDependencyAgeMs("PT72H", spec), 3 * day);
+    assertEquals(minimumDependencyAgeMs("2026-01-01T00:00:00Z", spec, Date.parse("2026-01-02T00:00:00Z")), day);
+    assertEquals(minimumDependencyAgeMs({ age: "P2D" }, spec), 2 * day);
+    assertEquals(minimumDependencyAgeMs({ age: "P2D", exclude: [spec] }, spec), 0);
+    assertEquals(minimumDependencyAgeMs("nonsense", spec), day);
+});
+
+Deno.test("npmReleases reads publish times", async () => {
+    const fetchFn: Fetch = () => Promise.resolve(Response.json({ versions: { "1.0.0": {}, "1.1.0": {} }, time: { "1.0.0": "2026-01-01T00:00:00.000Z" } }));
+    assertEquals(await npmReleases("x", fetchFn), [{ version: "1.0.0", published: Date.parse("2026-01-01T00:00:00.000Z") }, { version: "1.1.0" }]);
 });

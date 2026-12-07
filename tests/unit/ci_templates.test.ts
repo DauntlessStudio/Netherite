@@ -2,7 +2,7 @@ import { assertEquals, assertStringIncludes } from "@std/assert";
 import * as path from "@std/path";
 import { parse } from "@std/yaml";
 import { writeWorkflows } from "../../src/cli/utils/ci.ts";
-import { addTestsImport, TESTS_IMPORT } from "../../src/cli/commands/setup-tests.ts";
+import { addTestsImport, setupTests, TESTS_IMPORT } from "../../src/cli/utils/tests.ts";
 import { CI_FILES, GAMETEST_LABEL } from "../../src/templates/ci/workflows.ts";
 import { TemplateFile } from "../../src/templates/index.ts";
 import { readNbt } from "../../src/core/classes/ci/gametest/nbt.ts";
@@ -104,4 +104,50 @@ Deno.test("addTestsImport adds the import once", () => {
     assertEquals(updated, `${TESTS_IMPORT}\n${main}`);
     assertEquals(addTestsImport(updated), undefined);
     assertEquals(addTestsImport(`import '../tests/index.ts';`), undefined);
+});
+
+Deno.test("setupTests adds the import to main.ts and keeps test files that already exist", async () => {
+    useTestOptions();
+    await withTempCwd(async (dir) => {
+        // The dependency is already there, so no npm lookup happens.
+        const deno = { imports: { "@minecraft/server-gametest": "npm:@minecraft/server-gametest@1.0.0-beta.1.21.90-stable" } };
+        Deno.writeTextFileSync(path.join(dir, "deno.json"), JSON.stringify(deno));
+        Deno.mkdirSync(path.join(dir, "src/behavior_pack/tests"), { recursive: true });
+        Deno.writeTextFileSync(path.join(dir, "src/behavior_pack/tests/run.ts"), "// mine");
+        Deno.mkdirSync(path.join(dir, "src/behavior_pack/scripts"), { recursive: true });
+        const mainPath = path.join(dir, "src/behavior_pack/scripts/main.ts");
+        Deno.writeTextFileSync(mainPath, `import * as mc from "@minecraft/server";\n`);
+
+        await quiet(() => setupTests());
+        await quiet(() => setupTests());
+
+        assertEquals(Deno.readTextFileSync(path.join(dir, "src/behavior_pack/tests/run.ts")), "// mine");
+        assertStringIncludes(Deno.readTextFileSync(path.join(dir, "src/behavior_pack/tests/index.ts")), "if ($BETA)");
+        assertEquals(Deno.readTextFileSync(mainPath), `${TESTS_IMPORT}\nimport * as mc from "@minecraft/server";\n`);
+        assertEquals(JSON.parse(Deno.readTextFileSync(path.join(dir, "deno.json"))), deno);
+    });
+});
+
+/** Runs the script the setup action passes to `deno eval`, in a project with the given deno.json. */
+async function runVersionScript(deno: unknown): Promise<string> {
+    let output = "";
+    useTestOptions();
+    await withTempCwd(async (dir) => {
+        await quiet(() => writeWorkflows(["scripts"]));
+        const resolve = readYaml(path.join(dir, CI_FILES.setup)).runs.steps.find((step: Yaml) => step.id === "resolve");
+        const script = /deno eval '([\s\S]*?)' >/.exec(resolve.run)![1];
+        Deno.writeTextFileSync(path.join(dir, "version.js"), script);
+        Deno.writeTextFileSync(path.join(dir, "deno.json"), JSON.stringify(deno));
+
+        const result = await new Deno.Command(Deno.execPath(), { args: ["run", "-A", "version.js"], cwd: dir }).output();
+        assertEquals(result.code, 0, new TextDecoder().decode(result.stderr));
+        output = new TextDecoder().decode(result.stdout);
+    });
+    return output;
+}
+
+Deno.test("the setup action reads the pinned Netherite version and respects a project's own minimumDependencyAge", async () => {
+    // With minimumDependencyAge set, the script never asks JSR, so this runs offline.
+    const output = await runVersionScript({ minimumDependencyAge: "P1D", imports: { "@coldiron/netherite": "jsr:@coldiron/netherite@^1.2.1" } });
+    assertEquals(output, "version=1.2.1\n");
 });

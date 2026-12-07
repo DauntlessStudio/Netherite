@@ -144,7 +144,7 @@ import "../../modules/<Module>/tests/index.ts";
 ## Running
 
 - **In game:** run \`netherite build --beta\`, enable **Beta APIs** in the world settings, then run \`/gametest runset suite:all\` or \`/gametest run ${ns}:example\`.
-- **On a dedicated server:** run \`netherite test --accept-eula\`. It downloads Bedrock Dedicated Server for your \`format_version\`, creates a flat world with Beta APIs on, runs the tests and writes \`dist/test-results.xml\`. Running the server means agreeing to the [Minecraft EULA](https://www.minecraft.net/eula).
+- **On a dedicated server:** run \`netherite test\`. It downloads Bedrock Dedicated Server for your \`format_version\`, creates a flat world with Beta APIs on, runs the tests and writes \`dist/test-results.xml\`. Running the server means agreeing to the [Minecraft EULA](https://www.minecraft.net/eula), which \`tests.accept_eula\` in \`netherite.config.ts\` records (\`netherite test\` asks when it isn't set).
 - **In GitHub Actions:** run \`netherite ci --gametest\`. See the project README.
 
 Options go under \`tests\` in \`netherite.config.ts\`:

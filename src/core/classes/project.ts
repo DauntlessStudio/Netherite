@@ -43,6 +43,11 @@ export interface ValidateOptions {
  */
 export interface TestOptions {
     /**
+     * Agrees to the Minecraft EULA (https://www.minecraft.net/eula) for GameTest runs of this project, locally and in CI.
+     * Downloading and running Bedrock Dedicated Server requires it. `netherite setup-tests` and `netherite ci` ask and set it.
+     */
+    accept_eula?: boolean;
+    /**
      * The Bedrock Dedicated Server build to run, such as `1.21.90.3`, or `latest`/`preview`.
      * Defaults to the newest build of `format_version`.
      */

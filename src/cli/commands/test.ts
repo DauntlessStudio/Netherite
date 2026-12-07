@@ -2,6 +2,7 @@ import { Command, type CommandData } from "../command.ts";
 import { Tester } from "../../core/classes/ci/gametest/tester.ts";
 import { Logger } from "../../core/utils/index.ts";
 import { runCached } from "../utils/jsr.ts";
+import { acceptEulaForProject } from "../utils/eula.ts";
 
 interface TestCommandData extends CommandData {
     options: {
@@ -20,7 +21,7 @@ export default new Command<TestCommandData>({
         flags: {
             "accept-eula": {
                 type: "boolean",
-                description: "Agree to the Minecraft EULA (https://www.minecraft.net/eula), which running the server requires. Or set MINECRAFT_EULA_ACCEPTED=true",
+                description: "Agree to the Minecraft EULA (https://www.minecraft.net/eula) for this run, which running the server requires. Without it, tests.accept_eula in netherite.config.ts or MINECRAFT_EULA_ACCEPTED=true agree, or the command asks in a terminal",
                 optional: true,
             },
             tag: {
@@ -56,6 +57,7 @@ export default new Command<TestCommandData>({
         try {
             const result = await Tester.run({
                 acceptEula: _args.options["accept-eula"],
+                onEulaRequired: () => acceptEulaForProject({ ask: true }),
                 tags: _args.options.tag?.split(",").map((tag) => tag.trim()).filter(Boolean),
                 verbose: _args.options.verbose,
             });

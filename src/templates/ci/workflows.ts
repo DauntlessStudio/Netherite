@@ -56,10 +56,37 @@ runs:
           echo "cli=$NETHERITE_CLI" >> "$GITHUB_OUTPUT"
           exit 0
         fi
-        version=$(deno eval 'const deno = JSON.parse(Deno.readTextFileSync("deno.json")); console.log((deno.imports?.["@coldiron/netherite"] ?? "").replace(/^jsr:@coldiron\\/netherite@[\\^~]?/, ""))')
+        # Prints the pinned version and, when that release is younger than Deno's default minimum dependency age
+        # (24 hours), a cutoff just after it was published. Projects that set minimumDependencyAge keep their policy.
+        deno eval '
+          const deno = JSON.parse(Deno.readTextFileSync("deno.json"));
+          const version = (deno.imports?.["@coldiron/netherite"] ?? "").replace(/^jsr:@coldiron\\/netherite@[\\^~]?/, "");
+          console.log("version=" + version);
+          if (version && deno.minimumDependencyAge === undefined) {
+            try {
+              const meta = await (await fetch("https://jsr.io/@coldiron/netherite/meta.json")).json();
+              const published = Date.parse(meta.versions?.[version]?.createdAt ?? "");
+              if (Date.now() - published < 24 * 60 * 60 * 1000) console.log("cutoff=" + new Date(published + 1000).toISOString());
+            } catch (error) {
+              console.log("warning=Could not read the publish date of Netherite " + version + " from JSR: " + error);
+            }
+          }
+        ' > "$RUNNER_TEMP/netherite-version"
+        version=$(sed -n 's/^version=//p' "$RUNNER_TEMP/netherite-version")
+        cutoff=$(sed -n 's/^cutoff=//p' "$RUNNER_TEMP/netherite-version")
+        warning=$(sed -n 's/^warning=//p' "$RUNNER_TEMP/netherite-version")
+        [ -n "$warning" ] && echo "::warning::$warning"
         if [ -z "$version" ]; then
           echo "::error::@coldiron/netherite is not in deno.json imports"
           exit 1
+        fi
+        if [ -n "$cutoff" ]; then
+          # Deno skips versions published in the last 24 hours, so a project that just updated Netherite would fail
+          # to resolve it unless deno.lock already has it. Resolve the project's dependencies once, allowing what was
+          # published up to this release and nothing newer. Later commands then read the versions from deno.lock.
+          echo "::notice::Netherite $version is less than a day old. Allowing dependencies published before $cutoff."
+          deno install --min-dep-age "$cutoff"
+          deno cache --min-dep-age "$cutoff" "jsr:@coldiron/netherite@$version/cli"
         fi
         echo "cli=jsr:@coldiron/netherite@$version/cli" >> "$GITHUB_OUTPUT"
 `;
@@ -153,8 +180,9 @@ const gametest = () =>
 #   - on pull requests with the "${GAMETEST_LABEL}" label (on every push while the label is on),
 #   - on pushes to release/** branches.
 #
-# Downloading and running the server means agreeing to the Minecraft EULA (https://www.minecraft.net/eula). Set the
-# repository variable MINECRAFT_EULA_ACCEPTED to true to agree; without it the job fails before downloading anything.
+# Downloading and running the server means agreeing to the Minecraft EULA (https://www.minecraft.net/eula). Agree with
+# tests.accept_eula: true in netherite.config.ts (netherite setup-tests asks), or set the repository variable
+# MINECRAFT_EULA_ACCEPTED to true. Without either, the job fails before downloading anything.
 #
 # To use a self-hosted runner, set the repository variable NETHERITE_GAMETEST_RUNNER to its label (for example
 # self-hosted). The runner needs Windows or x86-64 Linux.
