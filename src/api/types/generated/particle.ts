@@ -103,7 +103,7 @@ export interface Curve {
 	 * Control nodes for curve.  These are assumed to be equally, used Object for bezier_chain
 	 */
 	nodes?:
-		| [MolangNumber, ...MolangNumber[]]
+		| MolangNumber[]
 		| {
 				[k: string]: {};
 		  };

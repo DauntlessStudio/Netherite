@@ -21,10 +21,7 @@ export interface CraftingItemCatalog {
 	"minecraft:crafting_items_catalog": CraftingItemsCatalog;
 }
 export interface CraftingItemsCatalog {
-	/**
-	 * @minItems 1
-	 */
-	categories: [Category, ...Category[]];
+	categories: Category[];
 }
 /**
  * You can add new items to the existing categories.

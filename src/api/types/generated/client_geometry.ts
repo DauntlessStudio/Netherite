@@ -30,10 +30,8 @@ export interface Geometry1210 {
 	format_version: FormatVersion;
 	/**
 	 * The collection of geometries.
-	 *
-	 * @minItems 1
 	 */
-	"minecraft:geometry": [Model, ...Model[]];
+	"minecraft:geometry": Model[];
 }
 /**
  * Model specification.

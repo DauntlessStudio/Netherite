@@ -892,31 +892,16 @@ export interface SetOminousBottleAmplifier {
  */
 export interface SetStewEffect {
 	function: "set_stew_effect";
-	/**
-	 * @minItems 1
-	 */
-	effects: [
-		{
-			/**
-			 * Numeric effect identifier.
-			 */
-			id: number;
-			/**
-			 * Optional duration in ticks for the effect.
-			 */
-			duration?: number;
-		},
-		...{
-			/**
-			 * Numeric effect identifier.
-			 */
-			id: number;
-			/**
-			 * Optional duration in ticks for the effect.
-			 */
-			duration?: number;
-		}[]
-	];
+	effects: {
+		/**
+		 * Numeric effect identifier.
+		 */
+		id: number;
+		/**
+		 * Optional duration in ticks for the effect.
+		 */
+		duration?: number;
+	}[];
 }
 /**
  * The function trader_material_type.

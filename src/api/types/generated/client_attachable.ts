@@ -55,10 +55,8 @@ export interface Description {
 	animations?: Animations;
 	/**
 	 * UNDOCUMENTED: animation controllers.
-	 *
-	 * @minItems 1
 	 */
-	animation_controllers?: [AnimationControllers, ...AnimationControllers[]];
+	animation_controllers?: AnimationControllers[];
 	/**
 	 * UNDOCUMENTED: enable attachables.
 	 */
@@ -75,16 +73,12 @@ export interface Description {
 	particle_emitters?: ParticleEmitters;
 	/**
 	 * UNDOCUMENTED: render controllers.
-	 *
-	 * @minItems 1
 	 */
-	render_controllers?: [string, ...string[]];
+	render_controllers?: string[];
 	/**
 	 * UNDOCUMENTED: sound effects.
-	 *
-	 * @minItems 1
 	 */
-	sound_effects?: [string, ...string[]];
+	sound_effects?: string[];
 	spawn_egg?: SpawnEgg;
 	scripts?: Scripts;
 	textures?: Textures;
@@ -241,17 +235,13 @@ export interface Description1 {
 	particle_emitters?: ParticleEmitters1;
 	/**
 	 * UNDOCUMENTED: render controllers.
-	 *
-	 * @minItems 1
 	 */
-	render_controllers?: [string, ...string[]];
+	render_controllers?: string[];
 	scripts?: Scripts1;
 	/**
 	 * UNDOCUMENTED: sound effects.
-	 *
-	 * @minItems 1
 	 */
-	sound_effects?: [string, ...string[]];
+	sound_effects?: string[];
 	spawn_egg?: SpawnEgg1;
 	textures?: Textures1;
 }
@@ -312,10 +302,8 @@ export interface ParticleEmitters1 {
 export interface Scripts1 {
 	/**
 	 * UNDOCUMENTED: animate.
-	 *
-	 * @minItems 1
 	 */
-	animate?: [string | Animate1, ...(string | Animate1)[]];
+	animate?: (string | Animate1)[];
 	/**
 	 * UNDOCUMENTED: initialize.
 	 */

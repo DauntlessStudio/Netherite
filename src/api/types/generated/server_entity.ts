@@ -545,10 +545,9 @@ export type Priority = number;
 /**
  * UNDOCUMENTED
  *
- * @minItems 1
  * @maxItems 2
  */
-export type ControlFlags = ["move" | "look" | "jump", ...("move" | "look" | "jump")[]];
+export type ControlFlags = ("move" | "look" | "jump")[];
 /**
  * Movement speed multiplier of the mob when using this AI Goal.
  */
@@ -661,10 +660,8 @@ export interface Properties {
 				client_sync?: boolean;
 				/**
 				 * The values of the property.
-				 *
-				 * @minItems 1
 				 */
-				values?: [string, ...string[]];
+				values?: string[];
 		  };
 }
 /**
@@ -4798,31 +4795,17 @@ export interface LookedAt {
 	line_of_sight_obstruction_type?: "outline" | "collision" | "collision_for_camera";
 	/**
 	 * A list of locations on the owner entity towards which line of sight checks are performed. At least one location must be unobstructed for the entity to be considered as looked at.
-	 *
-	 * @minItems 1
 	 */
-	look_at_locations?: [
-		{
-			/**
-			 * Location to be looked at
-			 */
-			location?: "head" | "body" | "feet";
-			/**
-			 * Vertical offset from the set location
-			 */
-			vertical_offset?: number;
-		},
-		...{
-			/**
-			 * Location to be looked at
-			 */
-			location?: "head" | "body" | "feet";
-			/**
-			 * Vertical offset from the set location
-			 */
-			vertical_offset?: number;
-		}[]
-	];
+	look_at_locations?: {
+		/**
+		 * Location to be looked at
+		 */
+		location?: "head" | "body" | "feet";
+		/**
+		 * Vertical offset from the set location
+		 */
+		vertical_offset?: number;
+	}[];
 	looked_at_cooldown?: RangeAB;
 	looked_at_event?: Event;
 	not_looked_at_event?: Event;
@@ -4897,10 +4880,8 @@ export interface MobEffect {
 export interface MobEffectImmunity {
 	/**
 	 * List of names of effects the entity is immune to.
-	 *
-	 * @minItems 1
 	 */
-	mob_effects?: [Effect, ...Effect[]];
+	mob_effects?: Effect[];
 }
 /**
  * Sets the offset used to determine the next step distance for playing a movement sound.
@@ -5727,10 +5708,8 @@ export interface PropertyInheritance {
 	mutation_chance?: number;
 	/**
 	 * Array of values to select from if mutating and the component has random mutation set
-	 *
-	 * @minItems 1
 	 */
-	mutation_values?: [unknown, ...unknown[]];
+	mutation_values?: unknown[];
 }
 /**
  * Key-Value Pair of the other entity and the offspring to spawn
@@ -5915,10 +5894,8 @@ export interface Projectile {
 	homing?: boolean;
 	/**
 	 * Array of entity identifiers that the projectile will pass through without registering a hit.
-	 *
-	 * @minItems 1
 	 */
-	ignored_entities?: [string, ...string[]];
+	ignored_entities?: string[];
 	/**
 	 * Fraction of the projectile's velocity preserved each tick while traveling through air. Values below `1.0` cause it to slow down over time.
 	 */
@@ -7600,10 +7577,8 @@ export interface ChargeHeldItem {
 	control_flags?: ControlFlags;
 	/**
 	 * The list of items that can be used to charge the held item. This list is required and must have at least one item in it.
-	 *
-	 * @minItems 1
 	 */
-	items?: [Descriptor, ...Descriptor[]];
+	items?: Descriptor[];
 }
 /**
  * Causes an entity to circle around an anchor point placed near a point or target.

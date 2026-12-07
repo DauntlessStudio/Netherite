@@ -1,23 +1,15 @@
-export interface ClientSoundDefinitions {
-    format_version: string;
-    sound_definitions: {
-        [key: string]: SoundDefinition;
-    }
-}
+import type * as Generated from "./generated/client_sound_definitions.ts";
 
-type SoundCategory = "ambient"|"block"|"bottle"|"bucket"|"hostile"|"music"|"neutral"|"player"|"record"|"ui"|"weather";
-
-interface SoundDefinition {
-    category: SoundCategory;
-    max_distance?: number|null;
-    min_distance?: number|null;
-    __use_legacy_max_distance?: boolean|string;
-    volume?: number;
-    pitch?: number;
-    sounds: ({
-        name: string;
-        volume?: number;
-        pitch?: number;
-        load_on_low_memory?: boolean;
-    }|string)[];
-}
+/**
+ * The sound definition file (`RP/sounds/sound_definitions.json`).
+ * Generated from the community Bedrock schemas, see `src/api/types/generated/client_sound_definitions.ts`.
+ */
+export type ClientSoundDefinitions = Generated.ClientSoundDefinitions;
+/** The `sound_definitions` object, keyed by sound name. */
+export type ClientSoundDefinitionMap = Generated.SoundDefinitions;
+/** A single sound definition. */
+export type ClientSoundDefinition = Generated.Sound;
+/** A sound category, such as `hostile` or `music`. */
+export type ClientSoundCategory = NonNullable<Generated.Sound["category"]>;
+/** A sound file entry: a path, or `{ name, volume, pitch, stream, ... }`. */
+export type ClientSoundFile = Generated.Sound["sounds"][number];

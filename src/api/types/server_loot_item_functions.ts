@@ -1,92 +1,30 @@
-type MinMax = { min: number; max: number; };
+import type * as Generated from "./generated/loot_table.ts";
 
-interface ServerLootFunctions {
-    setCount: {
-        function: "set_count";
-        count: MinMax;
-    };
-    setName: {
-        function: "set_name";
-        name: string;
-    };
-    setLore: {
-        function: "set_lore";
-        lore: string[];
-    };
-    setData: {
-        function: "set_data";
-        data: number|MinMax;
-    };
-    randomBlockState: {
-        function: "random_block_state";
-        block_state: string;
-        values: number|MinMax;
-    };
-    randomAuxValue: {
-        function: "random_aux_value";
-        values: number|MinMax;
-    };
-    setDamage: {
-        function: "set_damage";
-        damage: number|MinMax;
-    };
-    furnaceSmelt: {
-        function: "furnace_smelt";
-    };
-    setBookContents: {
-        function: "set_book_contents";
-        title: string;
-        author: string;
-        pages: string[];
-    };
-    explorationMap: {
-        function: "exploration_map";
-        destination: string;
-    };
-    setBannerDetails: {
-        function: "set_banner_details";
-        type: 0|1;
-    };
-    randomDye: {
-        function: "random_dye";
-    };
-    setActorId: {
-        function: "set_actor_id";
-        id: string;
-    };
-    fillContainer: {
-        function: "fill_container";
-        loot_table: string;
-    }
-    enchantWithLevels: {
-        function: "enchant_with_levels";
-        treasure?: boolean;
-        levels?: number|MinMax;
-    };
-    enchantBookForTrading: {
-        function: "enchant_book_for_trading";
-        base_cost: number;
-        base_random_cost: number;
-        per_level_cost: number;
-        per_level_random_cost: number;
-    };
-    enchantRandomly: {
-        function: "enchant_randomly";
-    };
-    enchantRandomGear: {
-        function: "enchant_random_gear";
-        chance: number;
-    };
-    specificEnchants: {
-        function: "specific_enchants";
-        enchants: {
-            id: string;
-            level: [number, number];
-        }[];
-    };
-    setDataFromColorIndex: {
-        function: "set_data_from_color_index";
+/**
+ * The `entity_properties` condition, which checks properties of the entity, such as `on_fire`. Vanilla uses it on
+ * `furnace_smelt`; the community schema doesn't list it.
+ */
+export interface ServerLootTableEntityPropertiesCondition {
+    condition: "entity_properties";
+    entity: "this";
+    properties: {
+        on_fire?: boolean;
+        [property: string]: boolean | undefined;
     };
 }
+/** A loot condition, such as `random_chance` or `killed_by_player`. */
+export type ServerLootTableCondition = Generated.Condition | ServerLootTableEntityPropertiesCondition;
 
-export type ServerLootItemFunction = ServerLootFunctions[keyof ServerLootFunctions];
+/** The `furnace_smelt` loot function, which can be limited with `conditions`. */
+export type ServerLootFurnaceSmelt = Omit<Generated.FurnaceSmelt, "conditions"> & { conditions?: ServerLootTableCondition[] };
+/**
+ * A loot item function, such as `set_count` or `enchant_randomly`. Used by loot table entries and trade items.
+ * Generated from the community Bedrock schemas, see `src/api/types/generated/loot_table.ts`.
+ */
+export type ServerLootItemFunction = Exclude<Generated.Functions, Generated.FurnaceSmelt> | ServerLootFurnaceSmelt;
+/** A count, data or damage value: a number, or a `{ min, max }` range. */
+export type ServerLootIntOrRange = Generated.IntOrRange;
+/** An enchantment identifier, such as `sharpness`. */
+export type ServerLootEnchantmentId = Generated.IDEnchantment;
+/** An enchantment of `specific_enchants`: `{ id, level }`. */
+export type ServerLootEnchantment = Generated.Enchantment;

@@ -134,3 +134,52 @@ Deno.test("toPascalCase produces valid identifiers", () => {
     assertEquals(toPascalCase("minecraft:crafting_items_catalog"), "CraftingItemsCatalog");
     assertEquals(toPascalCase("1.10.0"), "_1100");
 });
+
+Deno.test("SchemaBundler types minItems: 1 lists as plain arrays but keeps longer minimums", async () => {
+    await withTempCwd(() => {
+        const result = bundle({
+            "root.json": {
+                type: "object",
+                properties: {
+                    list: { type: "array", minItems: 1, items: { type: "string" } },
+                    vector: { type: "array", minItems: 3, items: { type: "number" } },
+                },
+            },
+        }, "root.json");
+
+        assertEquals(result.properties.list.minItems, undefined);
+        assertEquals(result.properties.vector.minItems, 3);
+    });
+});
+
+Deno.test("SchemaBundler collapses a string anyOf whose branches carry editor hints such as enumSortTexts", async () => {
+    await withTempCwd(() => {
+        const result = bundle({
+            "root.json": {
+                type: "string",
+                anyOf: [
+                    { if: { pattern: "^minecraft:" }, then: { not: {} }, else: { pattern: "^geometry\." } },
+                    { enum: ["minecraft:geometry.cross"], enumSortTexts: ["\u0000"] },
+                ],
+            },
+        }, "root.json");
+
+        assertEquals(result.anyOf, undefined);
+        assertEquals(result.type, "string");
+    });
+});
+
+Deno.test("SchemaBundler drops a description-only items schema when branches type the items", async () => {
+    await withTempCwd(() => {
+        const result = bundle({
+            "root.json": {
+                type: "array",
+                items: { description: "A state value." },
+                oneOf: [{ items: { type: "boolean" } }, { items: { type: "string" } }],
+            },
+        }, "root.json");
+
+        assertEquals(result.items, undefined);
+        assertEquals(result.oneOf.length, 2);
+    });
+});

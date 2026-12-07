@@ -152,10 +152,9 @@ export interface ShapedRecipe {
 	/**
 	 * Characters that represent a pattern to be defined by keys.
 	 *
-	 * @minItems 1
 	 * @maxItems 3
 	 */
-	pattern?: [string, ...string[]];
+	pattern?: string[];
 	/**
 	 * Item used as output for the furnace recipe.
 	 */

@@ -7,7 +7,7 @@ export type Schema = any;
 /** Annotation keywords that only matter to editors and would add noise or stray types to generated TypeScript. */
 const STRIPPED_KEYWORDS = [
     "$schema", "$id", "$comment", "examples", "defaultSnippets", "default", "doNotSuggest",
-    "markdownDescription", "deprecationMessage", "errorMessage", "propertyNames",
+    "markdownDescription", "deprecationMessage", "errorMessage", "propertyNames", "enumSortTexts",
 ];
 
 /** Keywords that constrain a value without changing its TypeScript type. */
@@ -137,6 +137,8 @@ export class SchemaBundler {
 
         collapseValidationBranches(node);
         widenMixedIndexSignature(node);
+        allowEmptyLists(node);
+        dropAnnotationOnlyItems(node);
 
         if (!isDefinitionRoot && node.title && !isObjectSchema(node)) {
             delete node.title;
@@ -150,6 +152,27 @@ export class SchemaBundler {
         const target = refPath ? path.resolve(path.dirname(file), refPath) : file;
         return `#/definitions/${this.definitionKey(target, fragment)}`;
     }
+}
+
+/**
+ * `minItems: 1` makes the generator emit a non-empty tuple (`[T, ...T[]]`), which rejects any array held in a `T[]`
+ * variable and an empty starting list such as `render_controllers: []`. Lists are typed as `T[]` instead. Larger
+ * minimums are kept, because they describe vectors such as `[x, y, z]`.
+ */
+function allowEmptyLists(node: Schema): void {
+    if (node.minItems === 1 && !Array.isArray(node.items)) delete node.minItems;
+}
+
+/**
+ * An array whose `items` only has a description, next to `oneOf`/`anyOf` branches that give `items` their types,
+ * would be emitted as `{ [k: string]: unknown }[] & (A[] | B[])`, which no value satisfies. The branches already
+ * describe the items, so the annotation-only `items` is dropped.
+ */
+function dropAnnotationOnlyItems(node: Schema): void {
+    const items = node.items;
+    if (!items || typeof items !== "object" || Array.isArray(items)) return;
+    if (!Array.isArray(node.oneOf) && !Array.isArray(node.anyOf)) return;
+    if (Object.keys(items).every((key) => VALIDATION_ONLY_KEYWORDS.has(key))) delete node.items;
 }
 
 function resolvePointer(schema: Schema, pointer: string, id: string): Schema {

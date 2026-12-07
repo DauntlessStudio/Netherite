@@ -1,101 +1,70 @@
-// deno-lint-ignore-file ban-types
-import type { ServerFilters, ServerFilterSubject } from "./filters.ts";
+import type * as Generated from "./generated/server_entity.ts";
 import type { Float } from "./float.ts";
-import type { Trigger } from "./index.ts";
 import type { Molang } from "./molang.ts";
+import type { Override } from "./open.ts";
 import type { Components } from "./server_entity_components.ts";
 
-interface ServerEntityProperty {
+interface ServerEntityPropertyBase {
+    /** Whether the property's value is sent to clients, so resource pack Molang can read it. */
     client_sync?: boolean;
-    type: "float"|"int"|"enum"|"bool";
 }
-
-interface ServerEntityFloatProperty extends ServerEntityProperty {
+/** A `float` entity property. Whole numbers are written with a decimal point (`1.0`), as the game requires. */
+export interface ServerEntityFloatProperty extends ServerEntityPropertyBase {
     type: "float";
-    default: Float|Molang;
-    range: [Float|Molang, Float|Molang];
+    default: Float | Molang;
+    range: [Float | Molang, Float | Molang];
 }
-
-interface ServerEntityIntProperty extends ServerEntityProperty {
+/** An `int` entity property. */
+export interface ServerEntityIntProperty extends ServerEntityPropertyBase {
     type: "int";
-    default: number|Molang;
-    range: [number|Molang, number|Molang];
+    default: number | Molang;
+    range: [number | Molang, number | Molang];
 }
-
-interface ServerEntityEnumProperty extends ServerEntityProperty {
+/** An `enum` entity property. */
+export interface ServerEntityEnumProperty extends ServerEntityPropertyBase {
     type: "enum";
     default: string;
     values: string[];
 }
-
-interface ServerEntityBoolProperty extends ServerEntityProperty {
+/** A `bool` entity property. */
+export interface ServerEntityBoolProperty extends ServerEntityPropertyBase {
     type: "bool";
-    default: boolean|Molang;
+    default: boolean | Molang;
 }
-
+/** An entity property definition, under `description.properties`. */
 export type ServerEntityPropertyType = ServerEntityFloatProperty | ServerEntityIntProperty | ServerEntityEnumProperty | ServerEntityBoolProperty;
 
-export interface ServerEntityDescription {
-    identifier: string;
-    is_spawnable: boolean;
-    is_summonable: boolean;
-    spawn_category?: string;
-    is_experimental?: boolean;
-    runtime_identifier?: string;
-    animations?: {[key: string]: string};
-    scripts?: {
-        animate: (string | {[key: string]: string})[];
-    },
-    properties?: {
-        [key: string]: ServerEntityPropertyType;
-    }
-}
+/** An entity's `description`: identifier, spawn settings, properties and scripts. */
+export type ServerEntityDescription = Override<Generated.Description, {
+    properties?: { [name: string]: ServerEntityPropertyType };
+}>;
+/** An entity event: adds or removes component groups, sets properties, runs commands, triggers other events, ... */
+export type ServerEntityEvents = Generated.EventBase;
+/** A weighted entry of an event's `randomize` list. */
+export type ServerEntityWeightedEvent = Generated.WeightedEventBase;
+/** The `component_groups` of an entity, keyed by group name. */
+export type ServerEntityComponentGroups = { [group: string]: Components };
 
-export interface ServerEntityEvents {
-    add?: {
-        component_groups: string[];
-    };
-    remove?: {
-        component_groups: string[];
-    };
-    trigger?: Trigger|string;
-    randomize?: ServerEntityEvents[];
-    sequence?: ServerEntityEvents[];
-    set_property?: {
-        [key: string]: string|number|boolean;
-    };
-    filters?: ServerFilters|ServerFilters[];
-    queue_command?: {
-        command: string|string[];
-        target?: ServerFilterSubject;
-    },
-    reset_target?: {},
-}
-
+/**
+ * An entity file (`BP/entities/*.json`), as written to the pack.
+ * Generated from the community Bedrock schemas, see `src/api/types/generated/server_entity.ts`.
+ */
 export interface ServerEntityStrict {
-    format_version: string;
+    format_version: Generated.FormatVersion;
     "minecraft:entity": {
         description: ServerEntityDescription;
-        component_groups: {
-            [key: string]: Components;
-        };
+        component_groups: ServerEntityComponentGroups;
         components: Components;
-        events: {
-            [key: string]: ServerEntityEvents;
-        }
-    }
+        events: { [event: string]: ServerEntityEvents };
+    };
 }
-
+/** An entity file in which `format_version` and any part of `minecraft:entity` may be left out. */
 export interface ServerEntityLoose {
-    format_version?: string;
+    format_version?: Generated.FormatVersion;
     "minecraft:entity": {
         description?: Partial<ServerEntityDescription>;
-        component_groups?: {
-            [key: string]: Components;
-        };
+        component_groups?: ServerEntityComponentGroups;
         components?: Components;
-        events?: {
-            [key: string]: ServerEntityEvents;
-        }
-    }
+        events?: { [event: string]: ServerEntityEvents };
+    };
 }

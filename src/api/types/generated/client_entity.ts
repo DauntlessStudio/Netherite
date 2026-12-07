@@ -57,10 +57,8 @@ export interface Description {
 	animations?: Animations;
 	/**
 	 * A reference to an animation controller.
-	 *
-	 * @minItems 1
 	 */
-	animation_controllers?: [AnimationControllers, ...AnimationControllers[]];
+	animation_controllers?: AnimationControllers[];
 	/**
 	 * UNDOCUMENTED: enable attachables.
 	 */
@@ -84,29 +82,16 @@ export interface Description {
 	particle_emitters?: ParticleEmitters;
 	/**
 	 * Players can reference Render Controllers from the vanilla Minecraft Resource Pack or create their own. Custom Render Controllers should be in the textures folder at the root of the Resource Pack.
-	 *
-	 * @minItems 1
 	 */
-	render_controllers?: [
-		(
-			| string
-			| {
-					/**
-					 * A render controller activate on conditional.
-					 */
-					[k: string]: string;
-			  }
-		),
-		...(
-			| string
-			| {
-					/**
-					 * A render controller activate on conditional.
-					 */
-					[k: string]: string;
-			  }
-		)[]
-	];
+	render_controllers?: (
+		| string
+		| {
+				/**
+				 * A render controller activate on conditional.
+				 */
+				[k: string]: string;
+		  }
+	)[];
 	scripts?: Scripts;
 	sound_effects?: SoundEffects;
 	spawn_egg?: SpawnEgg;
@@ -265,29 +250,16 @@ export interface Description1 {
 	particle_emitters?: ParticleEmitters1;
 	/**
 	 * A collection of Render controller definitions.
-	 *
-	 * @minItems 1
 	 */
-	render_controllers?: [
-		(
-			| string
-			| {
-					/**
-					 * A render controller activate on conditional.
-					 */
-					[k: string]: string;
-			  }
-		),
-		...(
-			| string
-			| {
-					/**
-					 * A render controller activate on conditional.
-					 */
-					[k: string]: string;
-			  }
-		)[]
-	];
+	render_controllers?: (
+		| string
+		| {
+				/**
+				 * A render controller activate on conditional.
+				 */
+				[k: string]: string;
+		  }
+	)[];
 	scripts?: Scripts1;
 	sound_effects?: SoundEffects1;
 	spawn_egg?: SpawnEgg1;
@@ -341,16 +313,12 @@ export interface ParticleEmitters1 {
 export interface Scripts1 {
 	/**
 	 * The array of items to animate.
-	 *
-	 * @minItems 1
 	 */
-	animate?: [string | AnimationControllerCondition, ...(string | AnimationControllerCondition)[]];
+	animate?: (string | AnimationControllerCondition)[];
 	/**
 	 * Clientside molang variables that are to be evaluated during the creation of the entity.
-	 *
-	 * @minItems 1
 	 */
-	initialize?: [Molang, ...Molang[]];
+	initialize?: Molang[];
 	/**
 	 * Clientside molang variables that are to be evaluated during the animation.
 	 */

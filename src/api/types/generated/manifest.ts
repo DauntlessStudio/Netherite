@@ -135,10 +135,7 @@ export interface ManifestV2Schema {
 	 * These are the different features that the pack makes use of that aren't necessarily enabled by default.
 	 */
 	capabilities?:
-		| [
-				"raytraced" | "pbr" | "script_eval" | "editorExtension" | "experimental_custom_ui" | "chemistry",
-				...("raytraced" | "pbr" | "script_eval" | "editorExtension" | "experimental_custom_ui" | "chemistry")[]
-		  ]
+		| ("raytraced" | "pbr" | "script_eval" | "editorExtension" | "experimental_custom_ui" | "chemistry")[]
 		| {
 				/**
 				 * Allows the pack to add, change or replace Chemistry functionality.
@@ -313,10 +310,7 @@ export interface ManifestV3Schema {
 	 * These are the different features that the pack makes use of that aren't necessarily enabled by default.
 	 */
 	capabilities?:
-		| [
-				"raytraced" | "pbr" | "script_eval" | "editorExtension" | "experimental_custom_ui" | "chemistry",
-				...("raytraced" | "pbr" | "script_eval" | "editorExtension" | "experimental_custom_ui" | "chemistry")[]
-		  ]
+		| ("raytraced" | "pbr" | "script_eval" | "editorExtension" | "experimental_custom_ui" | "chemistry")[]
 		| {
 				/**
 				 * Allows the pack to add, change or replace Chemistry functionality.
@@ -351,13 +345,8 @@ export interface ManifestV3Schema {
 	subpacks?: Subpacks1[];
 	/**
 	 * UNDOCUMENTED
-	 *
-	 * @minItems 1
 	 */
-	settings?: [
-		LabelSetting | SliderSetting | ToggleSetting | DropdownSetting | MultiSelectSetting,
-		...(LabelSetting | SliderSetting | ToggleSetting | DropdownSetting | MultiSelectSetting)[]
-	];
+	settings?: (LabelSetting | SliderSetting | ToggleSetting | DropdownSetting | MultiSelectSetting)[];
 }
 /**
  * Section containing definitions for any other packs that are required in order for this manifest.json file to work.

@@ -54,28 +54,22 @@ export interface RenderController {
 	light_color_multiplier?: MolangNumber;
 	/**
 	 * The specification where to apply materials to.
-	 *
-	 * @minItems 1
 	 */
-	materials: [Materials1, ...Materials1[]];
+	materials: Materials1[];
 	on_fire_color?: OnFireColor;
 	overlay_color?: OverlayColor;
 	/**
 	 * Determines what part of the object to show or hide.
-	 *
-	 * @minItems 1
 	 */
-	part_visibility?: [PartVisibility, ...PartVisibility[]];
+	part_visibility?: PartVisibility[];
 	/**
 	 * Whenever or not to rebuild the animation matrices.
 	 */
 	rebuild_animation_matrices?: boolean;
 	/**
 	 * The texture to apply, multiple texture can be used as to create an overlay effect, a specific material is required though.
-	 *
-	 * @minItems 1
 	 */
-	textures?: [Molang, ...Molang[]];
+	textures?: Molang[];
 	uv_anim?: UvAnim;
 }
 /**

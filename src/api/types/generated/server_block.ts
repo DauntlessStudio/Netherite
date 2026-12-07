@@ -21,19 +21,11 @@ export type BlockIdentifier = string;
  */
 export type Category = "construction" | "equipment" | "items" | "nature" | "none";
 /**
- * @minItems 1
  * @maxItems 16
  */
 export type Enum = Enum1 & Enum2;
 export type Enum1 = boolean[] | number[] | string[];
-export type Enum2 = [
-	{
-		[k: string]: unknown;
-	},
-	...{
-		[k: string]: unknown;
-	}[]
-];
+export type Enum2 = unknown[];
 /**
  * A minecraft block reference.
  */
@@ -90,10 +82,8 @@ export type DestructibleByMining =
 			seconds_to_destroy?: number;
 			/**
 			 * Optional array of objects to describe item-specific block destroy speeds.
-			 *
-			 * @minItems 1
 			 */
-			item_specific_speeds?: [ItemSpecificDestroySpeed, ...ItemSpecificDestroySpeed[]];
+			item_specific_speeds?: ItemSpecificDestroySpeed[];
 	  };
 /**
  * Tint multiplied to the color.
@@ -103,6 +93,30 @@ export type TintMethod = "none" | "default_foliage" | "birch_foliage" | "evergre
  * Specifies the language file key that maps to what text will be displayed when you hover over the block in your inventory and hotbar. If the string given can not be resolved as a loc string, the raw string given will be displayed. If this component is omitted, the name of the block will be used as the display name.
  */
 export type DisplayName = string;
+/**
+ * The description identifier of the geometry file to use to render this block. This identifier must match an existing geometry identifier in any of the currently loaded resource packs.
+ */
+export type Geometry =
+	| IdentifierRef
+	| {
+			identifier: IdentifierRef;
+			bone_visibility?: BoneVisibility;
+			/**
+			 * The description identifier of the block culling rule or voxel shape used to cull this block. This identifier must match an existing block culling rule or voxel shape identifier in any of the currently loaded resource or behavior packs.
+			 */
+			culling?: string;
+			/**
+			 * A string that allows culling rule to group multiple blocks together when comparing them.
+			 */
+			culling_layer?: string;
+			/**
+			 * The voxel shape used for culling adjacent block faces.
+			 */
+			culling_shape?: string;
+			n_way_visual_rotation?: NWayVisualRotation;
+			uv_lock?: boolean | string[];
+	  };
+export type IdentifierRef = string;
 /**
  * Describes the enchantment power transmission properties of this block.
  */
@@ -131,42 +145,6 @@ export type Flammable =
  * Describes the friction for this block in a range of (0.0-0.9). Friction affects an entity's movement speed when it travels on the block. Greater value results in more friction.
  */
 export type Friction = number;
-/**
- * The description identifier of the geometry file to use to render this block. This identifier must match an existing geometry identifier in any of the currently loaded resource packs.
- */
-export type Geometry =
-	| unknown
-	| {
-			identifier: IdentifierRef;
-			bone_visibility?: BoneVisibility;
-			/**
-			 * The description identifier of the block culling rule or voxel shape used to cull this block. This identifier must match an existing block culling rule or voxel shape identifier in any of the currently loaded resource or behavior packs.
-			 */
-			culling?: string;
-			/**
-			 * A string that allows culling rule to group multiple blocks together when comparing them.
-			 */
-			culling_layer?: string;
-			/**
-			 * The voxel shape used for culling adjacent block faces.
-			 */
-			culling_shape?: string;
-			n_way_visual_rotation?: NWayVisualRotation;
-			uv_lock?: boolean | [string, ...string[]];
-	  };
-export type IdentifierRef = unknown & IdentifierRef2 & IdentifierRef1 & IdentifierRef2;
-export type IdentifierRef2 = string;
-export type IdentifierRef1 =
-	| unknown
-	| ("minecraft:geometry.cross" | "minecraft:geometry.full_block" | "minecraft:geometry.full_block_v1")
-	| (
-			| "minecraft:geometry.icicle_base"
-			| "minecraft:geometry.shelf_mushroom_large"
-			| "minecraft:geometry.shelf_mushroom_small"
-			| "minecraft:geometry.straw_bed_foot"
-			| "minecraft:geometry.straw_bed_head"
-	  )
-	| "minecraft:geometry.disc_press";
 /**
  * The instrument sound to be played
  */
@@ -210,47 +188,25 @@ export type SelectionBox =
 	  };
 /**
  * Use this component to define tags, vanilla or custom. Valid tags are of the format "namespace:tag_name". The array of tags must be non-empty.
- *
- * @minItems 1
  */
-export type Tags = [
-	(
-		| (
-				| "minecraft:diamond_tier_destructible"
-				| "minecraft:iron_tier_destructible"
-				| "minecraft:is_axe_item_destructible"
-				| "minecraft:is_hoe_item_destructible"
-				| "minecraft:is_mace_item_destructible"
-				| "minecraft:is_pickaxe_item_destructible"
-				| "minecraft:is_shears_item_destructible"
-				| "minecraft:is_shovel_item_destructible"
-				| "minecraft:is_sword_item_destructible"
-				| "minecraft:netherite_tier_destructible"
-				| "minecraft:stone_tier_destructible"
-				| "minecraft:has_fence_connections"
-				| "minecraft:cornerable_stairs"
-		  )
-		| string
-	),
-	...(
-		| (
-				| "minecraft:diamond_tier_destructible"
-				| "minecraft:iron_tier_destructible"
-				| "minecraft:is_axe_item_destructible"
-				| "minecraft:is_hoe_item_destructible"
-				| "minecraft:is_mace_item_destructible"
-				| "minecraft:is_pickaxe_item_destructible"
-				| "minecraft:is_shears_item_destructible"
-				| "minecraft:is_shovel_item_destructible"
-				| "minecraft:is_sword_item_destructible"
-				| "minecraft:netherite_tier_destructible"
-				| "minecraft:stone_tier_destructible"
-				| "minecraft:has_fence_connections"
-				| "minecraft:cornerable_stairs"
-		  )
-		| string
-	)[]
-];
+export type Tags = (
+	| (
+			| "minecraft:diamond_tier_destructible"
+			| "minecraft:iron_tier_destructible"
+			| "minecraft:is_axe_item_destructible"
+			| "minecraft:is_hoe_item_destructible"
+			| "minecraft:is_mace_item_destructible"
+			| "minecraft:is_pickaxe_item_destructible"
+			| "minecraft:is_shears_item_destructible"
+			| "minecraft:is_shovel_item_destructible"
+			| "minecraft:is_sword_item_destructible"
+			| "minecraft:netherite_tier_destructible"
+			| "minecraft:stone_tier_destructible"
+			| "minecraft:has_fence_connections"
+			| "minecraft:cornerable_stairs"
+	  )
+	| string
+)[];
 /**
  * Used to register custom components.
  */
@@ -342,10 +298,8 @@ export interface Traits {
 export interface Connection {
 	/**
 	 * Block states you wish to enable
-	 *
-	 * @minItems 1
 	 */
-	enabled_states: ["minecraft:cardinal_connections", ..."minecraft:cardinal_connections"[]];
+	enabled_states: "minecraft:cardinal_connections"[];
 }
 /**
  * Contains information about the player's rotation when the block was placed.
@@ -353,23 +307,13 @@ export interface Connection {
 export interface PlacementDirection {
 	/**
 	 * Block states you wish to enable
-	 *
-	 * @minItems 1
 	 */
-	enabled_states: [
-		(
-			| "minecraft:cardinal_direction"
-			| "minecraft:facing_direction"
-			| "minecraft:corner_and_cardinal_direction"
-			| "minecraft:sixteen_way_rotation"
-		),
-		...(
-			| "minecraft:cardinal_direction"
-			| "minecraft:facing_direction"
-			| "minecraft:corner_and_cardinal_direction"
-			| "minecraft:sixteen_way_rotation"
-		)[]
-	];
+	enabled_states: (
+		| "minecraft:cardinal_direction"
+		| "minecraft:facing_direction"
+		| "minecraft:corner_and_cardinal_direction"
+		| "minecraft:sixteen_way_rotation"
+	)[];
 	/**
 	 * This rotation offset only applies to the horizontal state values
 	 */
@@ -397,10 +341,9 @@ export interface PlacementPosition {
 	/**
 	 * Block states you wish to enable
 	 *
-	 * @minItems 1
 	 * @maxItems 2
 	 */
-	enabled_states: ["minecraft:block_face" | "minecraft:vertical_half", ...("minecraft:block_face" | "minecraft:vertical_half")[]];
+	enabled_states: ("minecraft:block_face" | "minecraft:vertical_half")[];
 }
 /**
  * Used to define a block composed of multiple block parts. A multi block treats all individual parts as a single block, like Door blocks
@@ -408,10 +351,8 @@ export interface PlacementPosition {
 export interface MultiBlock {
 	/**
 	 * Block states you wish to enable
-	 *
-	 * @minItems 1
 	 */
-	enabled_states: ["minecraft:multi_block_part", ..."minecraft:multi_block_part"[]];
+	enabled_states: "minecraft:multi_block_part"[];
 	/**
 	 * Optionally used to initialize state 'minecraft:multi_block_part'
 	 */
@@ -644,8 +585,34 @@ export interface DestructionParticles {
  * When the component is present on the block, it defines which geometry and material_instances to use when the block is embedded into another block, eg. into a Flowerpot
  */
 export interface EmbeddedVisual {
-	geometry: unknown;
+	geometry: Geometry;
 	material_instances: MaterialInstances;
+}
+/**
+ * A list of bones that should be visible when rendering this block. If not specified, all bones will be visible.
+ */
+export interface BoneVisibility {
+	/**
+	 * Whether or not the bone should be visible. Can be defined as a boolean or a molang expression resulting in a boolean.
+	 */
+	[k: string]: boolean | string;
+}
+/**
+ * Optional object that maps x/y/z axes to block state names that drive visual-only geometry rotation.
+ */
+export interface NWayVisualRotation {
+	/**
+	 * Block state name that controls visual rotation around the x axis.
+	 */
+	x?: string;
+	/**
+	 * Block state name that controls visual rotation around the y axis.
+	 */
+	y?: string;
+	/**
+	 * Block state name that controls visual rotation around the z axis.
+	 */
+	z?: string;
 }
 /**
  * The material instances for a block. Maps face or material_instance names in a geometry file to an actual material instance. You can assign a material instance object to any of these faces: "up", "down", "north", "south", "east", "west", or "*". You can also give an instance the name of your choosing such as "my_instance", and then assign it to a face by doing "north":"my_instance".
@@ -697,32 +664,6 @@ export interface MaterialInstances {
  */
 export interface FlowerPottable {}
 /**
- * A list of bones that should be visible when rendering this block. If not specified, all bones will be visible.
- */
-export interface BoneVisibility {
-	/**
-	 * Whether or not the bone should be visible. Can be defined as a boolean or a molang expression resulting in a boolean.
-	 */
-	[k: string]: boolean | string;
-}
-/**
- * Optional object that maps x/y/z axes to block state names that drive visual-only geometry rotation.
- */
-export interface NWayVisualRotation {
-	/**
-	 * Block state name that controls visual rotation around the x axis.
-	 */
-	x?: string;
-	/**
-	 * Block state name that controls visual rotation around the y axis.
-	 */
-	y?: string;
-	/**
-	 * Block state name that controls visual rotation around the z axis.
-	 */
-	z?: string;
-}
-/**
  * It can be used to assign an instrument to "up" and "down" faces of a block and it's permutations
  */
 export interface InstrumentSound {
@@ -749,10 +690,7 @@ export interface Leashable {
  * The definitions for how a block behaves when detecting liquid. Only one rule definition is allowed per liquid type - if multiple are specified, the first will be used and the rest will be ignored.
  */
 export interface LiquidDetection {
-	/**
-	 * @minItems 1
-	 */
-	detection_rules?: [DefinitionRule, ...DefinitionRule[]];
+	detection_rules?: DefinitionRule[];
 }
 /**
  * The definition rule that specifies the behavior for one liquid type.
@@ -809,18 +747,15 @@ export interface NeighborChange {
 	/**
 	 * The directions to observe. The all value must be used alone.
 	 *
-	 * @minItems 1
 	 * @maxItems 6
 	 */
-	neighbor_directions?: (["all"] | ("up" | "down" | "north" | "south" | "west" | "east")[]) & [unknown, ...unknown[]];
+	neighbor_directions?: (["all"] | ("up" | "down" | "north" | "south" | "west" | "east")[]) & unknown[];
 }
 export interface PlacementFilter {
 	/**
 	 * List of conditions where the block can be placed/survive. Limited to 64 conditions. Each condition is a JSON Object that must contain at least one (and can contain both) of the parameters allowed_faces or block_filter as shown below.
-	 *
-	 * @minItems 1
 	 */
-	conditions?: [PlacementFilter1, ...PlacementFilter1[]];
+	conditions?: PlacementFilter1[];
 }
 export interface PlacementFilter1 {
 	/**
