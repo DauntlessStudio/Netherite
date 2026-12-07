@@ -115,6 +115,7 @@ This is because one element of the file processing involves keyword replacement,
 - `$AUTHOR`: The author of your project.
 - `$NAME`: The display name of your project.
 - `$PATH`: The namespace formatted as `<team_name>/<project_id>`. Can be used as a directory name and dynamically converts to the expanded path when building.
+- `$BETA`: `true` in beta builds (`netherite build --beta`, `netherite export --beta` and `netherite test`) and `false` otherwise. In scripts it is resolved while bundling, so code inside `if ($BETA) { ... }` is left out of other builds entirely. Declare it in TypeScript with `declare const $BETA: boolean;`.
 
 These values are assigned in our project's config file, `netherite.config.ts`, ours should look like this (Your project will have a different `uuid` and may have a newer `format_version`):
 ```ts
@@ -319,6 +320,74 @@ for (let index = 0; index < 1000; index++) {
 ```
 
 And after running `netherite build`, just like that you've got an entity with 1000 variants!
+
+## Continuous Integration
+Netherite can check a project in GitHub Actions. `netherite ci` adds the workflows to your project:
+
+```sh
+netherite ci                 # every check
+netherite ci --scripts       # only the checks you name: --scripts, --validate, --gametest
+netherite ci --force         # replace workflow files that already exist
+```
+
+It writes a reusable workflow per check to `.github/workflows/`, plus `netherite-ci.yml`, which runs the quick checks on pull requests and on pushes to `main` and `release/**`. Each check can also be run on its own from the Actions tab. The workflows run the Netherite version in your project's `deno.json`. Run `netherite init --ci` to add them to a new project.
+
+Every check is also a command you can run locally:
+
+| Command | What it does | Workflow |
+| --- | --- | --- |
+| `netherite check` | `deno check` of `src/behavior_pack/scripts/main.ts` and `deno lint` of the scripts and tests, including modules' | `netherite-scripts.yml` |
+| `netherite validate` | Builds the project and validates it with [Minecraft Creator Tools](https://github.com/Mojang/minecraft-creator-tools) | `netherite-validate.yml` |
+| `netherite test` | Runs the project's GameTests on Bedrock Dedicated Server | `netherite-gametest.yml` |
+
+### Validation
+`netherite validate` runs Mojang's Creator Tools (`npx @minecraft/creator-tools validate`, which needs [Node.js](https://nodejs.org)) on a production build. Each result has an id such as `JSONF,401`: the generator that reported it and the check number. Some checks are wrong for a project, or not relevant yet, so results can be ignored under `validate` in `netherite.config.ts`:
+
+```ts
+netherite.config({
+    // ...
+    validate: {
+        fail_on: "error", // or "warning"
+        ignore: [
+            { generator: "CPACKICON", reason: "Icons are added before release" },
+            { generator: "JSONF", index: 401, path: "**/entities/legacy_*.json" },
+        ],
+        profiles: {
+            // netherite validate --profile alpha
+            alpha: [{ generator: "PACKSIZE" }],
+        },
+    },
+});
+```
+
+A rule matches when every field it gives matches: `generator`, the check `index`, and a `path` glob against the reported file. `profiles` are extra groups of rules for a development phase, picked with `--profile` (comma-separated for several). Ignored results are counted in the output with their reasons. The command exits with `1` when results at or above `fail_on` remain, and `2` when validation could not run. `--verbose` also shows recommendations and info results.
+
+### GameTests
+GameTests run inside Minecraft with the [GameTest framework](https://learn.microsoft.com/minecraft/creator/documents/gametestgettingstarted). `netherite setup-tests` adds a suite to your project:
+- `@minecraft/server-gametest` in `deno.json`, at the version published for your `format_version`.
+- `src/behavior_pack/tests/` with an example test and a README on writing tests, including how a module adds its own suite (`src/modules/<Module>/tests/index.ts`).
+- `import "../tests/index.ts";` at the top of `main.ts`. That file loads the tests only when `$BETA` is true, so released packs don't contain them.
+
+`netherite test` builds the project with `$BETA` on, downloads the Bedrock Dedicated Server build for your `format_version` (kept in `~/.netherite/bds`), creates a flat world with the Beta APIs experiment, runs `gametest runset` for each tag and reports the results. It writes `dist/test-results.xml` (JUnit) and `dist/gametest.log`, and exits with `0` when every test passed, `1` when tests failed and `2` when the run could not be trusted (for example, the server didn't start). Options go under `tests` in `netherite.config.ts`:
+
+```ts
+tests: {
+    tags: ["smoke"],          // gametest runset tags. Default: suite:all, every test
+    bds_version: "latest",    // or "preview", or a version such as 1.21.90.3. Default: the newest build of format_version
+    timeout_seconds: 600,
+},
+```
+
+Running the server means agreeing to the [Minecraft EULA](https://www.minecraft.net/eula) and Privacy Policy, so `netherite test` needs `--accept-eula` or the environment variable `MINECRAFT_EULA_ACCEPTED=true`. The server runs on Windows and x86-64 Linux.
+
+GameTests take longer than the other checks, so `netherite-gametest.yml` only runs:
+- by hand, from the Actions tab,
+- on pull requests with the `run-gametests` label (on every push while the label is on),
+- on pushes to `release/**` branches.
+
+To set it up, add the repository variable `MINECRAFT_EULA_ACCEPTED` with the value `true`. To use a self-hosted runner, set the repository variable `NETHERITE_GAMETEST_RUNNER` to its label. To try an unreleased Netherite build in the workflows, set `NETHERITE_CLI` to the arguments for `deno run -A`, such as `--config <checkout>/deno.json <checkout>/src/cli/cli.ts`.
+
+The console lines `netherite test` reads are not documented by Mojang. The approach follows the open-source [bds-runner](https://github.com/bedrock-core/bds-runner) and [bedrock-addon-helper](https://github.com/KurtThiemann/bedrock-addon-helper) projects.
 
 ## Acknowledgements
 Netherite's Bedrock file types are generated from the community-maintained [Minecraft Bedrock JSON schemas](https://github.com/Blockception/Minecraft-bedrock-json-schemas) by Blockception, used under the [BSD-3-Clause license](https://github.com/Blockception/Minecraft-bedrock-json-schemas/blob/main/LICENSE). Their descriptions originate from Microsoft's [Minecraft Creator documentation](https://github.com/MicrosoftDocs/minecraft-creator) (CC-BY-4.0 / MIT). The exact source commit is recorded at the top of each file in `src/api/types/generated/`.

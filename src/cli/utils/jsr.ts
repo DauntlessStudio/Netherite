@@ -26,7 +26,7 @@ export async function runCached(args: string[]): Promise<void> {
         }
     }
 
-    new Deno.Command("deno", {
+    const result = new Deno.Command("deno", {
         args: [
             "run",
             "-A",
@@ -38,4 +38,7 @@ export async function runCached(args: string[]): Promise<void> {
         stderr: "inherit",
         stdin: "inherit",
     }).outputSync();
+
+    // Pass a failure on, so CI sees a failed build, validation or test run.
+    if (!result.success) Deno.exit(result.code);
 }

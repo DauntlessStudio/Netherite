@@ -13,5 +13,7 @@ import "./texts/settings.json.ts";
 import "./texts/skins.json.ts";
 import "./texts/workspace.ts";
 import "./texts/schemas.ts";
+import "./tests/tests.ts";
+import "./ci/workflows.ts";
 
 export * from "./template.ts"

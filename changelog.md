@@ -1,5 +1,13 @@
 # Changelog
 ## [Unreleased]
+- Added `netherite ci`, which adds GitHub Actions workflows to a project: script checks and Creator Tools validation on pull requests, and GameTests run by hand, with the `run-gametests` label or on `release/**` branches. Each check is a reusable workflow that can also run on its own. `netherite init --ci` adds them to a new project.
+- Added `netherite check`, which runs `deno check` on `src/behavior_pack/scripts/main.ts` and `deno lint` on the scripts and tests of the project and its modules.
+- `netherite validate` now parses the Creator Tools report and can ignore results with the new `validate` option in `netherite.config.ts` (by generator, check number and path glob, with named `profiles` chosen with `--profile`). It runs a pinned Creator Tools version through `npx` instead of installing the latest one globally, validates a production build without creating junctions, runs the Netherite version in the project's `deno.json`, and fails with exit code `2` when Node.js is missing instead of passing. It no longer runs `deno check`; use `netherite check`.
+- Added `netherite setup-tests`, which adds a GameTest suite in `src/behavior_pack/tests`, the `@minecraft/server-gametest` dependency for the project's `format_version`, and an import in `main.ts` that loads the suite only in beta builds.
+- Added `netherite test`, which runs the project's GameTests on Bedrock Dedicated Server and writes JUnit results. It needs `--accept-eula` or `MINECRAFT_EULA_ACCEPTED=true`. Options are under `tests` in `netherite.config.ts`.
+- Added the `$BETA` keyword, `true` in beta builds and `false` otherwise. In scripts it is resolved while bundling, so code behind `if ($BETA)` is removed from other builds.
+- `src/behavior_pack/tests/` is no longer copied to `dist`.
+- `netherite build` and `netherite export` now exit with the error code of the Netherite version they run, so a failed build fails CI.
 - Added `--beta` flag to `netherite build` and `netherite export`. `@minecraft/*` script modules with a `-beta` version in `deno.json` are only added to the manifest when it is passed; otherwise they are skipped with a warning.
 - The behavior pack manifest now includes every native `@minecraft/*` script module in `deno.json` (such as `@minecraft/server-gametest` and `@minecraft/debug-utilities`), not only `@minecraft/server` and `@minecraft/server-ui`. A missing `@minecraft/server` import no longer fails the build.
 - Added `MinecraftServerManifest` and `MinecraftClientManifest` classes for writing manifests from `*.mod.ts` files, with `fromDefault()` to start from the generated manifest.

@@ -6,6 +6,7 @@ import { Command } from "../command.ts";
 import type { CommandData } from "../command.ts";
 import { addLabelsToRepo, getNewRepoOwner, publishToGitHub, type GitHubPublishData } from "../utils/github.ts";
 import { installNetherite } from "../utils/install.ts";
+import { writeWorkflows } from "../utils/ci.ts";
 
 interface InitCommandData extends CommandData {
     options: {
@@ -17,6 +18,7 @@ interface InitCommandData extends CommandData {
         skinpack?: boolean;
         vibrant_visuals?: boolean;
         publish?: boolean;
+        ci?: boolean;
     }
 }
 
@@ -24,7 +26,7 @@ new Command<InitCommandData>({
 	name: "init",
 	parse: {
 		string: ["name", "author", "namespace", "format_version", "type"],
-        boolean: ["skinpack", "vibrant_visuals"],
+        boolean: ["skinpack", "vibrant_visuals", "ci"],
         // --no-skinpack / --no-vibrant_visuals answer "no" without prompting.
         negatable: ["publish", "skinpack", "vibrant_visuals"],
         // Leave these undefined when omitted (instead of false) so the user is prompted.
@@ -82,6 +84,11 @@ new Command<InitCommandData>({
                 type: "boolean",
                 description: "Use --no-publish if you don't want a prompt to publish to GitHub",
                 optional: true,
+            },
+            ci: {
+                type: "boolean",
+                description: "Add the GitHub Actions workflows from netherite ci",
+                optional: true,
             }
 		},
 	},
@@ -90,6 +97,8 @@ new Command<InitCommandData>({
         const projectOptions = await getProjectBuildData(_args);
 
 		await Project.init(projectOptions);
+
+        if (_args.options.ci) await writeWorkflows(["scripts", "validate", "gametest"]);
 
         // If user didn't explicitly use --no-publish
         if (_args.options.publish || _args.options.publish === undefined) {
@@ -115,8 +124,9 @@ new Command<InitCommandData>({
         const validSkinpack = _args.options.skinpack === undefined || (typeof _args.options.skinpack === "boolean");
         const validVibrantVisuals = _args.options.vibrant_visuals === undefined || (typeof _args.options.vibrant_visuals === "boolean");
         const validPublish = _args.options.publish === undefined || (typeof _args.options.publish === "boolean");
+        const validCi = _args.options.ci === undefined || (typeof _args.options.ci === "boolean");
 
-		return validName && validAuthor && validNamespace && validFormatVersion && validType && validSkinpack && validPublish && validVibrantVisuals;
+		return validName && validAuthor && validNamespace && validFormatVersion && validType && validSkinpack && validPublish && validVibrantVisuals && validCi;
 	},
 }).register();
 

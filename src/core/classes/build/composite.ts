@@ -1,5 +1,5 @@
 import * as path from "@std/path";
-import { deepMerge, JSONCParse, keywordReplacer, Logger, mergeCraftingItemCatalogs, mergeMaterials, removeIfExists, writeTextToDist } from "../../utils/index.ts";
+import { deepMerge, JSONCParse, keywordReplacer, type KeywordContext, Logger, mergeCraftingItemCatalogs, mergeMaterials, removeIfExists, writeTextToDist } from "../../utils/index.ts";
 import { Config } from "../index.ts";
 import type { ProjectOptions } from "../project.ts";
 import type { ClientItemTexture, ClientTerrainTexture, ClientSounds, ClientSoundDefinitions, ClientBlocks, Skins, ClientMaterials, ServerCraftingItemCatalog } from "../../../api/api.ts";
@@ -12,12 +12,12 @@ export type CompositeMerge<T> = (target: T, source: T) => T;
 /**
  * Applies {@link keywordReplacer} to every key and string value, leaving the input unchanged.
  */
-function resolveKeywords(value: unknown, options: ProjectOptions): unknown {
-    if (typeof value === "string") return keywordReplacer(value, options);
-    if (Array.isArray(value)) return value.map((item) => resolveKeywords(item, options));
+function resolveKeywords(value: unknown, options: ProjectOptions, context: KeywordContext): unknown {
+    if (typeof value === "string") return keywordReplacer(value, options, context);
+    if (Array.isArray(value)) return value.map((item) => resolveKeywords(item, options, context));
     if (value && typeof value === "object") {
         return Object.fromEntries(
-            Object.entries(value).map(([key, item]) => [keywordReplacer(key, options), resolveKeywords(item, options)]),
+            Object.entries(value).map(([key, item]) => [keywordReplacer(key, options, context), resolveKeywords(item, options, context)]),
         );
     }
     return value;
@@ -134,7 +134,7 @@ export class CompositeJSON<T extends object> {
         // are recognised as the same key instead of both being written as `my_ns_glow`.
         const options = Config.Options;
         const obj = ordered
-            .map(([, value]) => resolveKeywords(value, options) as T)
+            .map(([, value]) => resolveKeywords(value, options, {beta: Config.Beta}) as T)
             .reduce((acc, v) => this.merge(acc, v));
         writeTextToDist(this.OutPath, JSON.stringify(obj, null, "\t"));
     }
