@@ -46,6 +46,7 @@ export class MinecraftServerEntity extends MinecraftWriteable<ServerEntityLoose,
                         triggers: [
                             {
                                 cause: "void",
+                                deals_damage: "no",
                                 on_damage: {
                                     event: "despawn"
                                 }
