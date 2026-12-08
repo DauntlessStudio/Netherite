@@ -26,7 +26,7 @@ export const SCRIPT_ENTRY = "src/behavior_pack/scripts/main.ts";
  * and tests are listed here explicitly.
  */
 export function lintTargets(root: string = Deno.cwd()): string[] {
-    const targets = ["src/behavior_pack/scripts", "src/behavior_pack/tests"];
+    const targets = ["src/behavior_pack/scripts"];
 
     try {
         for (const entry of Deno.readDirSync(path.join(root, "src/modules"))) {

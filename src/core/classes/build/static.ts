@@ -24,8 +24,8 @@ export class Static {
         ["**/*.lang", (filepath: string, event: Deno.FsEvent["kind"]) => Static.watchLang(filepath, event)],
         ["**/*.mod.ts", Module.watch.bind(Module)],
         ["**/scripts/**/*.ts", Script.watch.bind(Script)],
-        // The GameTest suite is bundled through main.ts and never copied, see `netherite setup-tests`.
-        ["**/behavior_pack/tests/**", (filepath: string) => { if (filepath.endsWith(".ts")) Script.watch(); }],
+        // Other files in behavior_pack/scripts (such as the GameTest README) are never copied, matching a full build.
+        ["**/behavior_pack/scripts/**", (filepath: string) => { if (filepath.endsWith(".ts")) Script.watch(); }],
         ["**/modules/*/tests/**/*.ts", Script.watch.bind(Script)],
         ...CompositeJSON.watchMap()
     ]);
@@ -91,7 +91,7 @@ export class Static {
         try {
             Language.registerBehaviorTextsDir(path.join(src, "texts"));
             composites.crafting_item_catalog.ingestDir(path.join(src, "item_catalog"));
-            await sendToDist(src, Config.Paths.bp.root, ["**/behavior_pack/scripts/", "**/behavior_pack/tests/", "**/*.ts"], this.recorder(watch));
+            await sendToDist(src, Config.Paths.bp.root, ["**/behavior_pack/scripts/", "**/*.ts"], this.recorder(watch));
         } catch (error) {
             Logger.error(String(error));
         }

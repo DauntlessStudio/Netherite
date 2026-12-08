@@ -6,14 +6,14 @@ import { JSONCParse, Logger } from "../../core/utils/index.ts";
 import { TemplateFile } from "../../templates/index.ts";
 
 /** The line `setup-tests` adds to main.ts. */
-export const TESTS_IMPORT = `import "../tests/index.ts";`;
+export const TESTS_IMPORT = `import "./tests/index.ts";`;
 
 /**
  * Adds the tests import to the top of main.ts, unless it is already there.
  * @returns The new source, or undefined when main.ts already has the import.
  */
 export function addTestsImport(source: string): string | undefined {
-    if (/import\s+["']\.\.\/tests\/index\.ts["']/.test(source)) return undefined;
+    if (/import\s+["']\.\/tests\/index\.ts["']/.test(source)) return undefined;
     return `${TESTS_IMPORT}\n${source}`;
 }
 
@@ -24,7 +24,7 @@ export interface SetupTestsOptions {
 
 /**
  * Sets up the GameTest suite in the project in the current directory: the `@minecraft/server-gametest` dependency,
- * the files in `src/behavior_pack/tests` and the import in main.ts. Used by `setup-tests`, `ci` and `init --ci`.
+ * the files in `src/behavior_pack/scripts/tests` and the import in main.ts. Used by `setup-tests`, `ci` and `init --ci`.
  * Expects `Config` options to be set. Throws when the dependency can't be resolved.
  */
 export async function setupTests(options: SetupTestsOptions = {}): Promise<void> {

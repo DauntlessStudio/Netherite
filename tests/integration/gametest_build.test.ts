@@ -77,7 +77,7 @@ Deno.test({
             });
 
             await t.step("the tests folder is not copied to the pack, but its structure is", () => {
-                assertEquals(doesPathExist(path.join(bp, "tests")), false);
+                assertEquals(doesPathExist(path.join(bp, "scripts", "tests")), false);
                 assert(doesPathExist(path.join(bp, "structures", "test_fixture", "tests", "floor.mcstructure")));
             });
         } finally {

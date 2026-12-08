@@ -14,7 +14,7 @@ interface SetupTestsCommandData extends CommandData {
 export default new Command<SetupTestsCommandData>({
     name: "setup-tests",
     usage: {
-        description: "Adds a GameTest suite in src/behavior_pack/tests, the @minecraft/server-gametest dependency and the import that loads the suite in beta builds. netherite ci and netherite init --ci do this too",
+        description: "Adds a GameTest suite in src/behavior_pack/scripts/tests, the @minecraft/server-gametest dependency and the import that loads the suite in beta builds. netherite ci and netherite init --ci do this too",
         usage: "[--force --accept-eula]",
         flags: {
             force: {
@@ -51,7 +51,7 @@ export default new Command<SetupTestsCommandData>({
         }
 
         const accepted = acceptEulaForProject({ flag: _args.options["accept-eula"], ask: true });
-        Logger.log(Logger.Colors.green("GameTests are set up. See src/behavior_pack/tests/README.md, and run them with netherite test."));
+        Logger.log(Logger.Colors.green("GameTests are set up. See src/behavior_pack/scripts/tests/README.md, and run them with netherite test."));
         if (!accepted) Logger.log(`Running them needs your agreement to the Minecraft EULA. ${EULA_HINT}`);
     },
 }).register();

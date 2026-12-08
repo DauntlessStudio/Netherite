@@ -80,20 +80,20 @@ Deno.test("setup-tests templates write the suite, the floor structure and import
 
         const result = await TemplateFile.write("tests");
         assertEquals(result.written, [
+            "src/behavior_pack/scripts/tests/README.md",
+            "src/behavior_pack/scripts/tests/example.test.ts",
+            "src/behavior_pack/scripts/tests/index.ts",
+            "src/behavior_pack/scripts/tests/run.ts",
             "src/behavior_pack/structures/$NAMESPACE/tests/floor.mcstructure",
-            "src/behavior_pack/tests/README.md",
-            "src/behavior_pack/tests/example.test.ts",
-            "src/behavior_pack/tests/index.ts",
-            "src/behavior_pack/tests/run.ts",
         ]);
 
-        assertStringIncludes(Deno.readTextFileSync(path.join(dir, "src/behavior_pack/tests/run.ts")), `import "../../modules/Blocky/tests/index.ts";`);
-        assertStringIncludes(Deno.readTextFileSync(path.join(dir, "src/behavior_pack/tests/index.ts")), "if ($BETA)");
-        const example = Deno.readTextFileSync(path.join(dir, "src/behavior_pack/tests/example.test.ts"));
+        assertStringIncludes(Deno.readTextFileSync(path.join(dir, "src/behavior_pack/scripts/tests/run.ts")), `import "../../../modules/Blocky/tests/index.ts";`);
+        assertStringIncludes(Deno.readTextFileSync(path.join(dir, "src/behavior_pack/scripts/tests/index.ts")), "if ($BETA)");
+        const example = Deno.readTextFileSync(path.join(dir, "src/behavior_pack/scripts/tests/example.test.ts"));
         assertStringIncludes(example, "`$NAMESPACE:tests/${name}`");
         assertStringIncludes(example, `.structureName(structure("floor"))`);
 
-        const structure = readNbt(Deno.readFileSync(path.join(dir, result.written[0])));
+        const structure = readNbt(Deno.readFileSync(path.join(dir, result.written.at(-1)!)));
         assertEquals(structure.root.has("structure"), true);
     });
 });
@@ -103,7 +103,7 @@ Deno.test("addTestsImport adds the import once", () => {
     const updated = addTestsImport(main)!;
     assertEquals(updated, `${TESTS_IMPORT}\n${main}`);
     assertEquals(addTestsImport(updated), undefined);
-    assertEquals(addTestsImport(`import '../tests/index.ts';`), undefined);
+    assertEquals(addTestsImport(`import './tests/index.ts';`), undefined);
 });
 
 Deno.test("setupTests adds the import to main.ts and keeps test files that already exist", async () => {
@@ -112,8 +112,8 @@ Deno.test("setupTests adds the import to main.ts and keeps test files that alrea
         // The dependency is already there, so no npm lookup happens.
         const deno = { imports: { "@minecraft/server-gametest": "npm:@minecraft/server-gametest@1.0.0-beta.1.21.90-stable" } };
         Deno.writeTextFileSync(path.join(dir, "deno.json"), JSON.stringify(deno));
-        Deno.mkdirSync(path.join(dir, "src/behavior_pack/tests"), { recursive: true });
-        Deno.writeTextFileSync(path.join(dir, "src/behavior_pack/tests/run.ts"), "// mine");
+        Deno.mkdirSync(path.join(dir, "src/behavior_pack/scripts/tests"), { recursive: true });
+        Deno.writeTextFileSync(path.join(dir, "src/behavior_pack/scripts/tests/run.ts"), "// mine");
         Deno.mkdirSync(path.join(dir, "src/behavior_pack/scripts"), { recursive: true });
         const mainPath = path.join(dir, "src/behavior_pack/scripts/main.ts");
         Deno.writeTextFileSync(mainPath, `import * as mc from "@minecraft/server";\n`);
@@ -121,8 +121,8 @@ Deno.test("setupTests adds the import to main.ts and keeps test files that alrea
         await quiet(() => setupTests());
         await quiet(() => setupTests());
 
-        assertEquals(Deno.readTextFileSync(path.join(dir, "src/behavior_pack/tests/run.ts")), "// mine");
-        assertStringIncludes(Deno.readTextFileSync(path.join(dir, "src/behavior_pack/tests/index.ts")), "if ($BETA)");
+        assertEquals(Deno.readTextFileSync(path.join(dir, "src/behavior_pack/scripts/tests/run.ts")), "// mine");
+        assertStringIncludes(Deno.readTextFileSync(path.join(dir, "src/behavior_pack/scripts/tests/index.ts")), "if ($BETA)");
         assertEquals(Deno.readTextFileSync(mainPath), `${TESTS_IMPORT}\nimport * as mc from "@minecraft/server";\n`);
         assertEquals(JSON.parse(Deno.readTextFileSync(path.join(dir, "deno.json"))), deno);
     });

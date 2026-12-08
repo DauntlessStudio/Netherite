@@ -365,8 +365,8 @@ A rule matches when every field it gives matches: `generator`, the check `index`
 ### GameTests
 GameTests run inside Minecraft with the [GameTest framework](https://learn.microsoft.com/minecraft/creator/documents/gametestgettingstarted). `netherite setup-tests` adds a suite to your project (`netherite ci` does this too when it adds the GameTest workflow):
 - `@minecraft/server-gametest` in `deno.json`, at the version published for your `format_version`.
-- `src/behavior_pack/tests/` with an example test and a README on writing tests, including how a module adds its own suite (`src/modules/<Module>/tests/index.ts`).
-- `import "../tests/index.ts";` at the top of `main.ts`. That file loads the tests only when `$BETA` is true, so released packs don't contain them.
+- `src/behavior_pack/scripts/tests/` with an example test and a README on writing tests, including how a module adds its own suite (`src/modules/<Module>/tests/index.ts`).
+- `import "./tests/index.ts";` at the top of `main.ts`. That file loads the tests only when `$BETA` is true, so released packs don't contain them.
 
 `netherite test` builds the project with `$BETA` on, downloads the Bedrock Dedicated Server build for your `format_version` (kept in `~/.netherite/bds`), creates a flat world with the Beta APIs experiment, runs `gametest runset` for each tag and reports the results. It writes `dist/test-results.xml` (JUnit) and `dist/gametest.log`, and exits with `0` when every test passed, `1` when tests failed and `2` when the run could not be trusted (for example, the server didn't start). Options go under `tests` in `netherite.config.ts`:
 
