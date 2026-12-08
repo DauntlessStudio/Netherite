@@ -103,17 +103,6 @@ export class MinecraftServerEntity extends MinecraftWriteable<ServerEntityLoose,
             }
         }
 
-        // component upgrades
-        if (this.minecraftObj["minecraft:entity"].components?.["minecraft:pushable"]?.is_pushable) {
-            this.minecraftObj["minecraft:entity"].components["minecraft:pushable_by_entity"] = {};
-            this.addWarning(`${this.Identifier} using deprectated "minecraft:pushable", replaced with "minecraft:pushable_by_entity"`);
-        }
-        if (this.minecraftObj["minecraft:entity"].components?.["minecraft:pushable"]?.is_pushable_by_piston) {
-            this.minecraftObj["minecraft:entity"].components["minecraft:pushable_by_block"] = {}
-            this.addWarning(`${this.Identifier} using deprectated "minecraft:pushable", replaced with "minecraft:pushable_by_block"`);
-        }
-        delete this.minecraftObj["minecraft:entity"].components?.["minecraft:pushable"];
-
         // Merge baseline
         const baseline: ServerEntityStrict = {
             format_version: "$FORMATVERSION",

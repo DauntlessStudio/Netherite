@@ -74,6 +74,8 @@ const expected = {
         "render_controllers/types/dummy.rc.json",
         "render_controllers/types/empty_rc.rc.json",
         "render_controllers/types/full_rc.rc.json",
+        "sounds.json",
+        "sounds/sound_definitions.json",
         "textures/item_texture.json",
         "textures/terrain_texture.json",
     ],
