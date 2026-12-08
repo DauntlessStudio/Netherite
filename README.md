@@ -384,7 +384,7 @@ Running the server means agreeing to the [Minecraft EULA](https://www.minecraft.
 2. the environment variable `MINECRAFT_EULA_ACCEPTED=true`,
 3. `tests.accept_eula: true`.
 
-Without any of these it asks in a terminal and exits with `2` otherwise. Netherite never agrees for you: nothing is set until you type yes or pass one of the options above. `netherite init` only asks when it is already prompting for project options, so a run with every flag never waits for input.
+Without any of these it asks in a terminal and exits with `2` otherwise. Netherite never agrees for you: nothing is set until you type yes or pass one of the options above. `netherite init` only asks when it is already prompting for project options, so a run with `--name`, `--author` and `--namespace` never waits for input.
 
 The server runs on Windows and x86-64 Linux.
 

@@ -50,42 +50,42 @@ new Command<InitCommandData>({
 		flags: {
 			name: {
 				type: "string",
-				description: "The name of the project, will prompt if missing",
+				description: "The name of the project. With --author and --namespace, init runs without prompts and uses defaults for options not given. If any of the three is missing, init prompts for every option not given",
 				optional: true,
 			},
 			author: {
 				type: "string",
-				description: "The author of the project, will prompt if missing",
+				description: "The author of the project. See --name",
 				optional: true,
 			},
 			namespace: {
 				type: "string",
-				description: "The namespace of the project, will prompt if missing",
+				description: "The namespace of the project. See --name",
 				optional: true,
 			},
 			format_version: {
 				type: "string",
-				description: "The format version of the project as <major>.<minor>.<patch>, will prompt if missing. Use 'latest' to get the latest version",
+				description: "The format version of the project as <major>.<minor>.<patch>, or 'latest' for the latest version. Defaults to latest without prompts",
 				optional: true,
 			},
 			type: {
 				type: "string",
-				description: "The type of the project, will prompt if missing",
+				description: "The type of the project (world, add-on, skin-pack). Defaults to add-on without prompts",
 				optional: true,
 			},
 			skinpack: {
 				type: "boolean",
-				description: "When the type is a world or add-on, should a skin pack be included? Use --no-skinpack for no. Will prompt if missing",
+				description: "When the type is a world, should a skin pack be included? Use --no-skinpack for no. Defaults to no without prompts",
 				optional: true,
 			},
 			vibrant_visuals: {
 				type: "boolean",
-				description: "Should the project have PBR enabled for the Resource Pack? Use --no-vibrant_visuals for no. Will prompt if missing",
+				description: "Should the project have PBR enabled for the Resource Pack? Use --no-vibrant_visuals for no. Defaults to yes without prompts",
 				optional: true,
 			},
             publish: {
                 type: "boolean",
-                description: "Use --no-publish if you don't want a prompt to publish to GitHub",
+                description: "Publish to GitHub. When prompting, init asks unless --no-publish is used. Without prompts, init publishes only with --publish, to your own GitHub account with the project name as the repo name",
                 optional: true,
             },
             ci: {
@@ -95,16 +95,20 @@ new Command<InitCommandData>({
             },
             "accept-eula": {
                 type: "boolean",
-                description: "With --ci, agree to the Minecraft EULA (https://www.minecraft.net/eula) for the project's test runs, including CI. Sets tests.accept_eula in netherite.config.ts. When every project flag is given, init never asks",
+                description: "With --ci, agree to the Minecraft EULA (https://www.minecraft.net/eula) for the project's test runs, including CI. Sets tests.accept_eula in netherite.config.ts. When --name, --author and --namespace are given, init never asks",
                 optional: true,
             }
 		},
 	},
 	async action(_args) {
-        await versionCheck();
-        // Only ask about the EULA when init is already asking questions: a run with every flag must not wait for input.
-        const interactive = needsPrompt(_args);
-        const projectOptions = await getProjectBuildData(_args);
+        // With --name, --author and --namespace init never waits for input, so agents and scripts can run it.
+        const interactive = isInteractive(_args);
+        if (interactive && !Deno.stdin.isTerminal()) {
+            Logger.error("netherite init can't prompt without a terminal. Pass --name, --author and --namespace to run it without prompts.");
+            Deno.exit(1);
+        }
+        if (interactive) await versionCheck();
+        const projectOptions = await getProjectBuildData(_args, interactive);
 
 		await Project.init(projectOptions);
 
@@ -123,17 +127,18 @@ new Command<InitCommandData>({
             }
         }
 
-        // If user didn't explicitly use --no-publish
-        if (_args.options.publish || _args.options.publish === undefined) {
+        // Interactive runs offer to publish unless --no-publish was used; non-interactive runs publish only with --publish.
+        const publish = interactive ? _args.options.publish !== false : _args.options.publish === true;
+        if (publish) {
             try {
-                const url = await publishToGitHub(await getProjectPublishData(projectOptions));
+                const url = await publishToGitHub(await getProjectPublishData(projectOptions, interactive));
                 Logger.log(`Successfully published ${projectOptions.name} to ${url}`);
             } catch (error) {
                 Logger.error(String(error));
                 Deno.exit(1);
             }
 
-            await addLabelsToRepo(true);
+            await addLabelsToRepo(interactive);
         }
 	},
 	validateArgs(_args) {
@@ -154,15 +159,21 @@ new Command<InitCommandData>({
 	},
 }).register();
 
-/** Whether getProjectBuildData will prompt for a project option the flags left out. */
-export function needsPrompt(args: InitCommandData): boolean {
-    const { name, author, namespace, format_version, type, vibrant_visuals, skinpack } = args.options;
-    return !name || !author || !namespace || !format_version || !type || vibrant_visuals === undefined || (type === "world" && skinpack === undefined);
+/**
+ * Whether init prompts. Without --name, --author or --namespace it asks for every option the flags left out;
+ * with all three it never prompts and uses defaults for the rest.
+ */
+export function isInteractive(args: InitCommandData): boolean {
+    const { name, author, namespace } = args.options;
+    return !name || !author || !namespace;
 }
 
 async function versionCheck(): Promise<void> {
+    const installed = Config.InstalledNetheriteVersion;
+    // Only stable releases are offered as updates, so a beta install would be downgraded.
+    if (installed.includes("beta")) return;
+
     try {
-        const installed = Config.InstalledNetheriteVersion;
         const remote = await Config.LatestNetheriteVersion;
 
         if (installed !== remote) {
@@ -186,7 +197,7 @@ async function versionCheck(): Promise<void> {
     }
 }
 
-async function getProjectBuildData(args: InitCommandData): Promise<ProjectOptions> {
+async function getProjectBuildData(args: InitCommandData, interactive: boolean): Promise<ProjectOptions> {
     const buildOptions: Partial<ProjectOptions> = {
         uuid: crypto.randomUUID(),
         version: "1.0.0",
@@ -228,6 +239,8 @@ async function getProjectBuildData(args: InitCommandData): Promise<ProjectOption
         }
 
         buildOptions.format_version = args.options.format_version;
+    } else if (!interactive) {
+        buildOptions.format_version = latestVersion;
     } else {
         let val: string | null;
         do {
@@ -242,6 +255,8 @@ async function getProjectBuildData(args: InitCommandData): Promise<ProjectOption
 
     if (args.options.vibrant_visuals !== undefined) {
         buildOptions.vibrant_visuals = args.options.vibrant_visuals;
+    } else if (!interactive) {
+        buildOptions.vibrant_visuals = true;
     } else {
         const val = prompt(`Do you want Vibrant Visuals enabled? [Y/n]:`);
         buildOptions.vibrant_visuals = val === null || val.trim() === "" || /^(y|yes|true)$/i.test(val.trim());
@@ -249,6 +264,8 @@ async function getProjectBuildData(args: InitCommandData): Promise<ProjectOption
 
     if (args.options.type) {
         buildOptions.type = args.options.type;
+    } else if (!interactive) {
+        buildOptions.type = "add-on";
     } else {
         let val = prompt("Please enter the type of the project (world, add-on, skin-pack) [default: add-on]:");
         if (val === null || !["world", "add-on", "skin-pack"].includes(val)) val = "add-on";
@@ -259,6 +276,8 @@ async function getProjectBuildData(args: InitCommandData): Promise<ProjectOption
     if (buildOptions.type === "world") {
         if (args.options.skinpack !== undefined) {
             buildOptions.include_skin_pack = args.options.skinpack;
+        } else if (!interactive) {
+            buildOptions.include_skin_pack = false;
         } else {
             const val = confirm("Do you want to include a skin pack?:");
             buildOptions.include_skin_pack = val;
@@ -268,15 +287,15 @@ async function getProjectBuildData(args: InitCommandData): Promise<ProjectOption
     return buildOptions as ProjectOptions;
 }
 
-async function getProjectPublishData(project: ProjectOptions): Promise<GitHubPublishData> {
-    if (!confirm("Do you want to publish this project to GitHub?:")) {
+async function getProjectPublishData(project: ProjectOptions, interactive: boolean): Promise<GitHubPublishData> {
+    if (interactive && !confirm("Do you want to publish this project to GitHub?:")) {
         Deno.exit(0);
     }
 
-    const owner = await getNewRepoOwner();
+    const owner = await getNewRepoOwner(interactive);
 
     const defaultName = project.name.replace(/\s/g, "-")
-    let name = prompt(`Please enter the name of the GitHub repo [default: ${defaultName}]:`);
+    let name = interactive ? prompt(`Please enter the name of the GitHub repo [default: ${defaultName}]:`) : defaultName;
     if (name === null || name === "") name = defaultName;
 
     return {

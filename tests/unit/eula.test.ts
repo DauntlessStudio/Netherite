@@ -63,14 +63,15 @@ Deno.test("eulaSource prefers the flag, then the environment, then the config, a
     }
 });
 
-Deno.test("init only asks about the EULA when it already prompts for project options", async () => {
-    const { needsPrompt } = await import("../../src/cli/commands/init.ts");
-    const options = { name: "T", author: "A", namespace: "t", format_version: "latest", type: "add-on" as const, vibrant_visuals: false, ci: true };
+Deno.test("init only prompts when --name, --author or --namespace is missing", async () => {
+    const { isInteractive } = await import("../../src/cli/commands/init.ts");
+    const options = { name: "T", author: "A", namespace: "t" };
     const args = (overrides: Record<string, unknown>) => ({ arguments: [], options: { ...options, ...overrides } });
 
-    assertEquals(needsPrompt(args({})), false);
-    assertEquals(needsPrompt(args({ type: "world", skinpack: true })), false);
-    assertEquals(needsPrompt(args({ type: "world" })), true);
-    assertEquals(needsPrompt(args({ name: undefined })), true);
-    assertEquals(needsPrompt(args({ vibrant_visuals: undefined })), true);
+    assertEquals(isInteractive(args({})), false);
+    assertEquals(isInteractive(args({ type: "world" })), false);
+    assertEquals(isInteractive(args({ ci: true })), false);
+    assertEquals(isInteractive(args({ name: undefined })), true);
+    assertEquals(isInteractive(args({ author: undefined })), true);
+    assertEquals(isInteractive(args({ namespace: "" })), true);
 });

@@ -243,12 +243,17 @@ export class Project {
     }
 
     private static async installDependencies(): Promise<void> {
-        const deps = [
-            "npm:@minecraft/server",
-            "npm:@minecraft/server-ui",
-            "jsr:@coldiron/netherite",
-        ];
+        await new Deno.Command("deno", {args: ["add", "npm:@minecraft/server", "npm:@minecraft/server-ui"]}).output();
 
-        await new Deno.Command("deno", {args: ["add", ...deps]}).output();
+        // Pin the Netherite that ran init. It is already installed globally, so Deno's minimum dependency age doesn't apply.
+        const netherite = `jsr:@coldiron/netherite@${Config.InstalledNetheriteVersion}`;
+        const added = await new Deno.Command("deno", {args: ["add", "--min-dep-age=0", netherite]}).output();
+        if (!added.success) {
+            Logger.warn(`Could not add ${netherite}, adding the latest published version instead.`);
+            await new Deno.Command("deno", {args: ["add", "jsr:@coldiron/netherite"]}).output();
+        }
+
+        // Write the CLI that `netherite build` runs (with --cached-only, see cli/utils/jsr.ts) into deno.lock.
+        await new Deno.Command("deno", {args: ["cache", "--min-dep-age=0", `jsr:@coldiron/netherite@${Config.LocalNetheriteVersion}/cli`]}).output();
     }
 }

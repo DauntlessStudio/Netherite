@@ -15,7 +15,11 @@ export interface GitHubPublishData {
  * @remarks Uses the gh api to return a list of users/orgs this user can create a repo in and prompts them to select one.
  * @returns The string for the owner.
  */
-export async function getNewRepoOwner(): Promise<string> {
+/**
+ * Asks which account or organization owns a new repo.
+ * @param ask When false, returns the authenticated user without prompting.
+ */
+export async function getNewRepoOwner(ask: boolean = true): Promise<string> {
     try {
         await new Deno.Command("gh", { args: ["--version"] }).output();
     } catch (_error) {
@@ -37,6 +41,14 @@ export async function getNewRepoOwner(): Promise<string> {
     if (orgsResult.success) {
         const response = JSON.parse(new TextDecoder().decode(orgsResult.stdout)) as GitHubAPIResponse[];
         response.forEach(r => owners.push(r.login));
+    }
+
+    if (!ask) {
+        if (!userResult.success || owners.length === 0) {
+            Logger.error("Could not read your GitHub account from gh. Run gh auth login and try again.");
+            Deno.exit(1);
+        }
+        return owners[0];
     }
 
     let index: number = NaN;
