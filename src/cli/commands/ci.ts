@@ -35,7 +35,7 @@ export default new Command<CiCommandData>({
             },
             gametest: {
                 type: "boolean",
-                description: "GameTests on Bedrock Dedicated Server, by hand, with the run-gametests label or on release branches",
+                description: "GameTests on Bedrock Dedicated Server, on pull requests",
                 optional: true,
             },
             force: {
@@ -80,9 +80,10 @@ export default new Command<CiCommandData>({
 
             const accepted = acceptEulaForProject({ flag: _args.options["accept-eula"], ask: true });
 
-            Logger.log("");
-            if (!accepted) Logger.log(`GameTests need your agreement to the Minecraft EULA before they run. ${EULA_HINT}`);
-            Logger.log(`Add the run-gametests label to a pull request to run them.`);
+            if (!accepted) {
+                Logger.log("");
+                Logger.log(`GameTests need your agreement to the Minecraft EULA before they run, or the CI job fails. ${EULA_HINT}`);
+            }
         }
     },
 }).register();

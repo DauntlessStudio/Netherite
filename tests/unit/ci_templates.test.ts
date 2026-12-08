@@ -3,7 +3,7 @@ import * as path from "@std/path";
 import { parse } from "@std/yaml";
 import { writeWorkflows } from "../../src/cli/utils/ci.ts";
 import { addTestsImport, setupTests, TESTS_IMPORT } from "../../src/cli/utils/tests.ts";
-import { CI_FILES, GAMETEST_LABEL } from "../../src/templates/ci/workflows.ts";
+import { CI_FILES } from "../../src/templates/ci/workflows.ts";
 import { TemplateFile } from "../../src/templates/index.ts";
 import { readNbt } from "../../src/core/classes/ci/gametest/nbt.ts";
 import { useTestOptions, withTempCwd } from "../helpers/options.ts";
@@ -32,14 +32,15 @@ Deno.test("netherite ci writes every workflow as valid YAML", async () => {
         for (const file of result.written) readYaml(path.join(dir, file));
 
         const suite = readYaml(path.join(dir, CI_FILES.suite));
-        assertEquals(Object.keys(suite.jobs), ["scripts", "validate"]);
+        assertEquals(Object.keys(suite.jobs), ["scripts", "validate", "gametest"]);
         assertEquals(suite.jobs.scripts.uses, "./.github/workflows/netherite-scripts.yml");
+        assertEquals(suite.jobs.gametest.uses, "./.github/workflows/netherite-gametest.yml");
+        // A push to a branch with an open pull request would otherwise run every check twice.
+        assertEquals(suite.on.push.branches, ["main"]);
 
         const gametest = readYaml(path.join(dir, CI_FILES.gametest));
-        // Never on pushes to main, which projects use as their development branch.
-        assertEquals(gametest.on.push.branches, ["release/**"]);
-        assertEquals(Object.keys(gametest.on).sort(), ["pull_request", "push", "workflow_call", "workflow_dispatch"]);
-        assertStringIncludes(gametest.jobs.gametest.if, `'${GAMETEST_LABEL}'`);
+        // netherite-ci.yml runs it, so its own triggers would start a second run.
+        assertEquals(Object.keys(gametest.on).sort(), ["workflow_call", "workflow_dispatch"]);
         assertEquals(gametest.jobs.gametest["runs-on"], "${{ inputs.runner || vars.NETHERITE_GAMETEST_RUNNER || 'ubuntu-latest' }}");
         assertEquals(gametest.jobs.gametest.env.MINECRAFT_EULA_ACCEPTED, "${{ vars.MINECRAFT_EULA_ACCEPTED }}");
 
@@ -52,15 +53,14 @@ Deno.test("netherite ci writes only the chosen jobs and keeps existing files", a
     useTestOptions();
     await withTempCwd(async (dir) => {
         await quiet(() => writeWorkflows(["gametest"]));
-        assertEquals(Deno.readDirSync(path.join(dir, ".github/workflows")).toArray().map((entry) => entry.name), ["netherite-gametest.yml"]);
+        assertEquals(Deno.readDirSync(path.join(dir, ".github/workflows")).toArray().map((entry) => entry.name).sort(), ["netherite-ci.yml", "netherite-gametest.yml"]);
+        assertEquals(Object.keys(readYaml(path.join(dir, CI_FILES.suite)).jobs), ["gametest"]);
 
         Deno.writeTextFileSync(path.join(dir, CI_FILES.gametest), "custom");
         const result = await quiet(() => writeWorkflows(["gametest", "validate"]));
-        assertEquals(result.skipped, [CI_FILES.setup, CI_FILES.gametest]);
+        assertEquals(result.written, [CI_FILES.validate]);
+        assertEquals(result.skipped, [CI_FILES.setup, CI_FILES.suite, CI_FILES.gametest].sort());
         assertEquals(Deno.readTextFileSync(path.join(dir, CI_FILES.gametest)), "custom");
-
-        const suite = readYaml(path.join(dir, CI_FILES.suite));
-        assertEquals(Object.keys(suite.jobs), ["validate"]);
     });
 });
 
