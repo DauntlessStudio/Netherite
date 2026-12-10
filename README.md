@@ -8,7 +8,7 @@ Netherite seeks to reduce the frustation in and speed up the development of Mine
 - Sync your projects to the development packs. You can conviently keep your behavior and resource packs together during development, and the `netherite build` command will sync your project to the `development_behavior_packs` and `development_resource_packs` directories of Minecraft to streamline seeing your changes in-game.
 - Write scripts in TypeScript, any TypeScript files in your scripts directory will automatically be compiled into regular JavaScript files during the build. This affords the benefits of type-safety and improved code-completion support with most IDEs. Working in TypeScript is not required, you can use vanilla JS if prefered, or even mix and match.
 - Work modularly with Netherite's module support. You can create micro-projects in your `modules` directory that will get dynamically mixed into your project. This allows you to easily drag and drop entities, items, blocks, scripts, etc. from project to project with no additional setup. You can even store modules online, as Netherite provides commands for using GitHub repositories as package storage.
-- Dynamically generate files, any `*.mod.ts` file in your `modules` directory can interface with Netherite's API to generate files as part of the build process. This can be very useful when you have dozens or even hundreds of entities that share a similar base of behaviors or visuals.
+- Dynamically generate files, any `*.mod.ts` file in your `src` directory can interface with Netherite's API to generate files as part of the build process. This can be very useful when you have dozens or even hundreds of entities that share a similar base of behaviors or visuals.
 - Export your finished project easily with `netherite export`, this allows you to quickly prepare your package as a world, template or for submitting to the Minecraft Marketplace.
 
 ## Installation
@@ -42,9 +42,8 @@ Please enter the name of the project: Demo
 Please enter the author of the project: Me
 Please enter the namespace of the project: me_demo
 Please enter the format version of the project [default: 1.21.70]: default
-Please enter the type of the project (world, add-on, skin-pack) [default: world]: default
+Please enter the type of the project (world, add-on, skin-pack) [default: add-on]: default
 Do you want to include a skin pack?: [y/N] y
-Please enter the TypeScript framework of the project. Deno is highly recommended unless you are converting a node project (deno, node) [default: deno]: default
 ```
 
 Netherite will spend a moment building and notify you when the project is ready. You should now have a "Demo" sub-directory. If you take a look at how it's organized, you should see the following:
@@ -56,7 +55,9 @@ Demo/
 ├── dist/
 │   ├── skin_pack/
 │   │   └── ...
-│   └── world_template/
+│   ├── behavior_pack/
+│   │   └── ...
+│   └── resource_pack/
 │       └── ...
 ├── public/
 │   ├── marketing/

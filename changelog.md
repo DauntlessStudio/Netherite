@@ -1,5 +1,5 @@
 # Changelog
-## [Unreleased]
+## [1.3.0]
 - `netherite init` no longer prompts when `--name`, `--author` and `--namespace` are given, so agents and scripts can run it. Other options use defaults when left out: the latest `format_version`, an `add-on` with Vibrant Visuals and, for worlds, no skin pack. Such a run publishes to GitHub only with `--publish`, to your own account with the project name as the repo name. When any of the three is missing, init prompts for every option not given, as before. Without a terminal it then exits with an error naming the three flags, instead of exiting silently.
 - `netherite init` checks for a newer Netherite only when it prompts, and never offers an update when a beta is installed.
 - New projects depend on the Netherite version that ran `netherite init` instead of the latest release, and its CLI is cached in `deno.lock`.
