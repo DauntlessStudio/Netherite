@@ -3,5 +3,6 @@
  * @module
  */
 export * from "./config.ts";
+export * from "./context.ts";
 export * from "./types/index.ts";
 export * from "./classes/index.ts";

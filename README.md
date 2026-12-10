@@ -8,7 +8,7 @@ Netherite seeks to reduce the frustation in and speed up the development of Mine
 - Sync your projects to the development packs. You can conviently keep your behavior and resource packs together during development, and the `netherite build` command will sync your project to the `development_behavior_packs` and `development_resource_packs` directories of Minecraft to streamline seeing your changes in-game.
 - Write scripts in TypeScript, any TypeScript files in your scripts directory will automatically be compiled into regular JavaScript files during the build. This affords the benefits of type-safety and improved code-completion support with most IDEs. Working in TypeScript is not required, you can use vanilla JS if prefered, or even mix and match.
 - Work modularly with Netherite's module support. You can create micro-projects in your `modules` directory that will get dynamically mixed into your project. This allows you to easily drag and drop entities, items, blocks, scripts, etc. from project to project with no additional setup. You can even store modules online, as Netherite provides commands for using GitHub repositories as package storage.
-- Dynamically generate files, any `*.mod.ts` file in your `modules` directory can interface with Netherite's API to generate files as part of the build process. This can be very useful when you have dozens or even hundreds of entities that share a similar base of behaviors or visuals.
+- Dynamically generate files, any `*.mod.ts` file in your `src` directory can interface with Netherite's API to generate files as part of the build process. This can be very useful when you have dozens or even hundreds of entities that share a similar base of behaviors or visuals.
 - Export your finished project easily with `netherite export`, this allows you to quickly prepare your package as a world, template or for submitting to the Minecraft Marketplace.
 
 ## Installation
@@ -42,9 +42,8 @@ Please enter the name of the project: Demo
 Please enter the author of the project: Me
 Please enter the namespace of the project: me_demo
 Please enter the format version of the project [default: 1.21.70]: default
-Please enter the type of the project (world, add-on, skin-pack) [default: world]: default
+Please enter the type of the project (world, add-on, skin-pack) [default: add-on]: default
 Do you want to include a skin pack?: [y/N] y
-Please enter the TypeScript framework of the project. Deno is highly recommended unless you are converting a node project (deno, node) [default: deno]: default
 ```
 
 Netherite will spend a moment building and notify you when the project is ready. You should now have a "Demo" sub-directory. If you take a look at how it's organized, you should see the following:
@@ -56,7 +55,9 @@ Demo/
 ├── dist/
 │   ├── skin_pack/
 │   │   └── ...
-│   └── world_template/
+│   ├── behavior_pack/
+│   │   └── ...
+│   └── resource_pack/
 │       └── ...
 ├── public/
 │   ├── marketing/
@@ -115,6 +116,7 @@ This is because one element of the file processing involves keyword replacement,
 - `$AUTHOR`: The author of your project.
 - `$NAME`: The display name of your project.
 - `$PATH`: The namespace formatted as `<team_name>/<project_id>`. Can be used as a directory name and dynamically converts to the expanded path when building.
+- `$BETA`: `true` in beta builds (`netherite build --beta`, `netherite export --beta` and `netherite test`) and `false` otherwise. In scripts it is resolved while bundling, so code inside `if ($BETA) { ... }` is left out of other builds entirely. Declare it in TypeScript with `declare const $BETA: boolean;`.
 
 These values are assigned in our project's config file, `netherite.config.ts`, ours should look like this (Your project will have a different `uuid` and may have a newer `format_version`):
 ```ts
@@ -145,9 +147,12 @@ After the build finishes, you should be able to see your new creation both in th
 
 ### Special Files
 Most files are just processed and sent directly to the output, but some have special rules. Some of these will be explained in more detail later, but these are the special files:
-- `manifest.json`: All of your project's manifest files are automatically generated when you build. If you change your config's uuid, then all your manifest uuids will change as well. The behavior pack manifest includes the scripting modules for the `@minecraft/server` and `@minecraft/server-ui` modules, and the version information will be automatically sourced from your `deno.json` file, making sure that the version you're working with in VSCode is always the same version you have with in Minecraft.
+- `manifest.json`: All of your project's manifest files are automatically generated when you build. If you change your config's uuid, then all your manifest uuids will change as well. The behavior pack manifest lists every `@minecraft/*` script module in your `deno.json` imports (for example `@minecraft/server`, `@minecraft/server-ui`, `@minecraft/server-gametest`, `@minecraft/debug-utilities`), with versions sourced from `deno.json`, making sure that the version you're working with in VSCode is always the same version you have in Minecraft. Bundled libraries such as `@minecraft/math` and `@minecraft/vanilla-data` are not listed.
+  - **Beta modules:** a module with a `-beta` version is only listed when you pass `--beta` to `netherite build` or `netherite export`. Without it, Netherite skips it and logs a warning, because a beta dependency stops the pack loading in worlds without the Beta APIs experiment.
+  - **Custom manifests:** a `manifest.json` in `src/behavior_pack/` or `src/resource_pack/` replaces the generated one for that pack. You can also write one from a `*.mod.ts` file with `MinecraftServerManifest` / `MinecraftClientManifest`; use `fromDefault()` to start from the generated manifest, and `Context` to read project data such as `Context.uuid("behavior")`. A `src/` file takes priority over a mod file.
 - `languages.json`: Your resource pack's languages list is automatically generated based on the existing `*.lang` files in your project. By default Netherite will create an `en_US.lang` but if you were to add an `en_GB.lang` file for instance, your languages list will automatically update to include both languages.
-- `*.lang`, `sounds.json`, `sound_definitions.json`, `blocks.json`, `terrain_texture.json`, and `item_texture.json`: These resource files will dynamically merge the input from all your modules and default resource pack together into a single output. Your default resource pack always takes priority, so a duplicate entry in a module can be overwritten by your project's entry.
+- `*.lang`, `sounds.json`, `sound_definitions.json`, `blocks.json`, `terrain_texture.json`, `item_texture.json`, and `materials/entity.material`: These resource files will dynamically merge the input from all your modules and default resource pack together into a single output. Your default resource pack always takes priority, so a duplicate entry in a module can be overwritten by your project's entry. A material defined in both is replaced by your project's definition as a whole.
+- `item_catalog/crafting_item_catalog.json`: The behavior pack's crafting item catalog merges the same way. Categories are combined by `category_name`, groups by `group_identifier.name`, and an item listed more than once only appears once. `*.mod.ts` files can add entries with `MinecraftServerCraftingItemCatalog`, materials with `MinecraftClientMaterial`, sounds with `MinecraftClientSounds` and `MinecraftClientSoundDefinitions`, and particles with `MinecraftClientParticle`.
 - `scripts/*.ts`: The TypeScript files in your behavior pack's scripts will by automatically compiled into `main.js` in your output. Note that `main.ts` is treated as the entry point for your input, so only files referenced by `main.ts` will be built.
 
 ### Scripting
@@ -316,3 +321,77 @@ for (let index = 0; index < 1000; index++) {
 ```
 
 And after running `netherite build`, just like that you've got an entity with 1000 variants!
+
+## Continuous Integration
+Netherite can check a project in GitHub Actions. `netherite ci` adds the workflows to your project:
+
+```sh
+netherite ci                 # every check
+netherite ci --scripts       # only the checks you name: --scripts, --validate, --gametest
+netherite ci --force         # replace workflow files that already exist
+```
+
+It writes a reusable workflow per check to `.github/workflows/`, plus `netherite-ci.yml`, which runs them on pull requests and on pushes to `main`. Each check can also be run on its own from the Actions tab. The workflows run the Netherite version in your project's `deno.json`. Deno skips versions published in the last 24 hours by default ([minimum dependency age](https://docs.deno.com/go/minimum-dependency-age)), so when that version is newer than a day, the setup step installs the project's dependencies once, allowing only what was published up to that Netherite release. Projects that set `minimumDependencyAge` in `deno.json` keep their own policy. Run `netherite init --ci` to add them to a new project. When the GameTest workflow is included, `netherite ci` and `netherite init --ci` also add the test suite, as `netherite setup-tests` does; test files that already exist are kept, even with `--force`.
+
+Every check is also a command you can run locally:
+
+| Command | What it does | Workflow |
+| --- | --- | --- |
+| `netherite check` | `deno check` of `src/behavior_pack/scripts/main.ts` and `deno lint` of the scripts and tests, including modules' | `netherite-scripts.yml` |
+| `netherite validate` | Builds the project and validates it with [Minecraft Creator Tools](https://github.com/Mojang/minecraft-creator-tools) | `netherite-validate.yml` |
+| `netherite test` | Runs the project's GameTests on Bedrock Dedicated Server | `netherite-gametest.yml` |
+
+### Validation
+`netherite validate` runs Mojang's Creator Tools (`npx @minecraft/creator-tools validate`, which needs [Node.js](https://nodejs.org)) on a production build. Each result has an id such as `JSONF,401`: the generator that reported it and the check number. Some checks are wrong for a project, or not relevant yet, so results can be ignored under `validate` in `netherite.config.ts`:
+
+```ts
+netherite.config({
+    // ...
+    validate: {
+        fail_on: "error", // or "warning"
+        ignore: [
+            { generator: "CPACKICON", reason: "Icons are added before release" },
+            { generator: "JSONF", index: 401, path: "**/entities/legacy_*.json" },
+        ],
+        profiles: {
+            // netherite validate --profile alpha
+            alpha: [{ generator: "PACKSIZE" }],
+        },
+    },
+});
+```
+
+A rule matches when every field it gives matches: `generator`, the check `index`, and a `path` glob against the reported file. `profiles` are extra groups of rules for a development phase, picked with `--profile` (comma-separated for several). Ignored results are counted in the output with their reasons. The command exits with `1` when results at or above `fail_on` remain, and `2` when validation could not run. `--verbose` also shows recommendations and info results.
+
+### GameTests
+GameTests run inside Minecraft with the [GameTest framework](https://learn.microsoft.com/minecraft/creator/documents/gametestgettingstarted). `netherite setup-tests` adds a suite to your project (`netherite ci` does this too when it adds the GameTest workflow):
+- `@minecraft/server-gametest` in `deno.json`, at the version published for your `format_version`.
+- `src/behavior_pack/scripts/tests/` with an example test and a README on writing tests, including how a module adds its own suite (`src/modules/<Module>/tests/index.ts`).
+- `import "./tests/index.ts";` at the top of `main.ts`. That file loads the tests only when `$BETA` is true, so released packs don't contain them.
+
+`netherite test` builds the project with `$BETA` on, downloads the Bedrock Dedicated Server build for your `format_version` (kept in `~/.netherite/bds`), creates a flat world with the Beta APIs experiment, runs `gametest runset` for each tag and reports the results. It writes `dist/test-results.xml` (JUnit) and `dist/gametest.log`, and exits with `0` when every test passed, `1` when tests failed and `2` when the run could not be trusted (for example, the server didn't start). Options go under `tests` in `netherite.config.ts`:
+
+```ts
+tests: {
+    accept_eula: true,        // agree to the Minecraft EULA for this project's test runs, see below
+    tags: ["smoke"],          // gametest runset tags. Default: suite:all, every test
+    bds_version: "latest",    // or "preview", or a version such as 1.21.90.3. Default: the newest build of format_version
+    timeout_seconds: 600,
+},
+```
+
+Running the server means agreeing to the [Minecraft EULA](https://www.minecraft.net/eula) and the [Microsoft Privacy Statement](https://privacy.microsoft.com/privacystatement). `netherite setup-tests`, `netherite ci` and `netherite init --ci` ask once in a terminal, and a yes sets `tests.accept_eula: true` in `netherite.config.ts`. Committing that records that the project's owner agrees for every test run of the project, local and in CI. Anyone who doesn't want that in the repository can leave it out and agree per run instead. `netherite test` accepts, in order:
+1. `--accept-eula` (also on `setup-tests`, `ci` and `init --ci`, where it sets `tests.accept_eula` without asking),
+2. the environment variable `MINECRAFT_EULA_ACCEPTED=true`,
+3. `tests.accept_eula: true`.
+
+Without any of these it asks in a terminal and exits with `2` otherwise. Netherite never agrees for you: nothing is set until you type yes or pass one of the options above. `netherite init` only asks when it is already prompting for project options, so a run with `--name`, `--author` and `--namespace` never waits for input.
+
+The server runs on Windows and x86-64 Linux.
+
+`netherite-ci.yml` runs `netherite-gametest.yml` with the other checks, and it can also be run by hand from the Actions tab, with other tags or another runner. The job fails unless `tests.accept_eula` is set or the repository variable `MINECRAFT_EULA_ACCEPTED` is `true`. To use a self-hosted runner, set the repository variable `NETHERITE_GAMETEST_RUNNER` to its label. To try an unreleased Netherite build in the workflows, set `NETHERITE_CLI` to the arguments for `deno run -A`, such as `--config <checkout>/deno.json <checkout>/src/cli/cli.ts`.
+
+The console lines `netherite test` reads are not documented by Mojang. The approach follows the open-source [bds-runner](https://github.com/bedrock-core/bds-runner) and [bedrock-addon-helper](https://github.com/KurtThiemann/bedrock-addon-helper) projects.
+
+## Acknowledgements
+Netherite's Bedrock file types are generated from the community-maintained [Minecraft Bedrock JSON schemas](https://github.com/Blockception/Minecraft-bedrock-json-schemas) by Blockception, used under the [BSD-3-Clause license](https://github.com/Blockception/Minecraft-bedrock-json-schemas/blob/main/LICENSE). Their descriptions originate from Microsoft's [Minecraft Creator documentation](https://github.com/MicrosoftDocs/minecraft-creator) (CC-BY-4.0 / MIT). The exact source commit is recorded at the top of each file in `src/api/types/generated/`.

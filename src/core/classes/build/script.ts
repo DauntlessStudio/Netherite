@@ -34,6 +34,9 @@ export class Script {
             logLevel: watch ? "info" : undefined,
             write: false,
             minify: this.minify,
+            // Resolved at bundle time rather than by the keyword pass on main.js, so code behind `if ($BETA)`
+            // (such as the GameTest suite) is removed from non-beta bundles instead of shipping inert.
+            define: { "$BETA": String(Config.Beta) },
         };
     
         if (watch) {

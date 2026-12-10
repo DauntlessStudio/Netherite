@@ -1,10 +1,14 @@
 import { Project, type ProjectType, type ProjectOptions } from "../../core/classes/project.ts";
 import { Config } from "../../core/core.ts";
 import { Logger } from "../../core/utils/logger.ts";
+import { isFormatVersion, toFormatVersion } from "../../core/utils/format_version.ts";
 import { Command } from "../command.ts";
 import type { CommandData } from "../command.ts";
 import { addLabelsToRepo, getNewRepoOwner, publishToGitHub, type GitHubPublishData } from "../utils/github.ts";
 import { installNetherite } from "../utils/install.ts";
+import { writeWorkflows } from "../utils/ci.ts";
+import { setupTests } from "../utils/tests.ts";
+import { acceptEulaForProject, EULA_HINT } from "../utils/eula.ts";
 
 interface InitCommandData extends CommandData {
     options: {
@@ -16,15 +20,20 @@ interface InitCommandData extends CommandData {
         skinpack?: boolean;
         vibrant_visuals?: boolean;
         publish?: boolean;
+        ci?: boolean;
+        "accept-eula"?: boolean;
     }
 }
 
 new Command<InitCommandData>({
 	name: "init",
 	parse: {
-		string: ["name", "author", "namespace", "format_version", "type", "vibrant_visuals"],
-        boolean: ["skinpack"],
-        negatable: ["publish"],
+		string: ["name", "author", "namespace", "format_version", "type"],
+        boolean: ["skinpack", "vibrant_visuals", "ci", "accept-eula"],
+        // --no-skinpack / --no-vibrant_visuals answer "no" without prompting.
+        negatable: ["publish", "skinpack", "vibrant_visuals"],
+        // Leave these undefined when omitted (instead of false) so the user is prompted.
+        default: { skinpack: undefined, vibrant_visuals: undefined },
         alias: {
             n: "name",
             a: "author",
@@ -41,83 +50,130 @@ new Command<InitCommandData>({
 		flags: {
 			name: {
 				type: "string",
-				description: "The name of the project, will prompt if missing",
+				description: "The name of the project. With --author and --namespace, init runs without prompts and uses defaults for options not given. If any of the three is missing, init prompts for every option not given",
 				optional: true,
 			},
 			author: {
 				type: "string",
-				description: "The author of the project, will prompt if missing",
+				description: "The author of the project. See --name",
 				optional: true,
 			},
 			namespace: {
 				type: "string",
-				description: "The namespace of the project, will prompt if missing",
+				description: "The namespace of the project. See --name",
 				optional: true,
 			},
 			format_version: {
 				type: "string",
-				description: "The format version of the project, will prompt if missing. Use 'latest' to get the latest version",
+				description: "The format version of the project as <major>.<minor>.<patch>, or 'latest' for the latest version. Defaults to latest without prompts",
 				optional: true,
 			},
 			type: {
 				type: "string",
-				description: "The type of the project, will prompt if missing",
+				description: "The type of the project (world, add-on, skin-pack). Defaults to add-on without prompts",
 				optional: true,
 			},
 			skinpack: {
 				type: "boolean",
-				description: "When the type is a world or add-on, should a skin pack be included? will prompt if missing",
+				description: "When the type is a world, should a skin pack be included? Use --no-skinpack for no. Defaults to no without prompts",
 				optional: true,
 			},
 			vibrant_visuals: {
 				type: "boolean",
-				description: "Should the project have PBR enabled for the Resource Pack?",
+				description: "Should the project have PBR enabled for the Resource Pack? Use --no-vibrant_visuals for no. Defaults to yes without prompts",
 				optional: true,
 			},
             publish: {
                 type: "boolean",
-                description: "Use --no-publish if you don't want a prompt to publish to GitHub",
+                description: "Publish to GitHub. When prompting, init asks unless --no-publish is used. Without prompts, init publishes only with --publish, to your own GitHub account with the project name as the repo name",
+                optional: true,
+            },
+            ci: {
+                type: "boolean",
+                description: "Add the GitHub Actions workflows and the GameTest suite, like netherite ci",
+                optional: true,
+            },
+            "accept-eula": {
+                type: "boolean",
+                description: "With --ci, agree to the Minecraft EULA (https://www.minecraft.net/eula) for the project's test runs, including CI. Sets tests.accept_eula in netherite.config.ts. When --name, --author and --namespace are given, init never asks",
                 optional: true,
             }
 		},
 	},
 	async action(_args) {
-        await versionCheck();
-        const projectOptions = await getProjectBuildData(_args);
+        // With --name, --author and --namespace init never waits for input, so agents and scripts can run it.
+        const interactive = isInteractive(_args);
+        if (interactive && !Deno.stdin.isTerminal()) {
+            Logger.error("netherite init can't prompt without a terminal. Pass --name, --author and --namespace to run it without prompts.");
+            Deno.exit(1);
+        }
+        if (interactive) await versionCheck();
+        const projectOptions = await getProjectBuildData(_args, interactive);
 
 		await Project.init(projectOptions);
 
-        // If user didn't explicitly use --no-publish
-        if (_args.options.publish || _args.options.publish === undefined) {
+        if (_args.options.ci) {
+            await writeWorkflows(["scripts", "validate", "gametest"]);
+            if (Config.Options.type !== "skin-pack") {
+                try {
+                    await setupTests();
+                } catch (error) {
+                    Logger.warn(`The GameTest suite was not added: ${error instanceof Error ? error.message : error} Run netherite setup-tests to try again.`);
+                }
+
+                if (!acceptEulaForProject({ flag: _args.options["accept-eula"], ask: interactive })) {
+                    Logger.log(`GameTests need your agreement to the Minecraft EULA before they run. ${EULA_HINT}`);
+                }
+            }
+        }
+
+        // Interactive runs offer to publish unless --no-publish was used; non-interactive runs publish only with --publish.
+        const publish = interactive ? _args.options.publish !== false : _args.options.publish === true;
+        if (publish) {
             try {
-                const url = await publishToGitHub(await getProjectPublishData(projectOptions));
+                const url = await publishToGitHub(await getProjectPublishData(projectOptions, interactive));
                 Logger.log(`Successfully published ${projectOptions.name} to ${url}`);
             } catch (error) {
                 Logger.error(String(error));
                 Deno.exit(1);
             }
 
-            await addLabelsToRepo(true);
+            await addLabelsToRepo(interactive);
         }
 	},
 	validateArgs(_args) {
         const validName = _args.options.name === undefined || (typeof _args.options.name === "string" && _args.options.name.length > 0);
         const validAuthor = _args.options.author === undefined || (typeof _args.options.author === "string" && _args.options.author.length > 0);
-        // TODO: Add regex for namespace and format version validation
+        // TODO: Add regex for namespace validation
         const validNamespace = _args.options.namespace === undefined || (typeof _args.options.namespace === "string" && _args.options.namespace.length > 0);
-        const validFormatVersion = _args.options.format_version === undefined || (typeof _args.options.format_version === "string" && _args.options.format_version.length > 0);
+        const validFormatVersion = _args.options.format_version === undefined || _args.options.format_version === "latest" || isFormatVersion(_args.options.format_version);
+        if (!validFormatVersion) Logger.error(`Invalid --format_version "${_args.options.format_version}", expected <major>.<minor>.<patch> such as 1.21.90, or "latest"`);
         const validType = _args.options.type === undefined || (typeof _args.options.type === "string" && ["world", "add-on", "skin-pack"].includes(_args.options.type));
         const validSkinpack = _args.options.skinpack === undefined || (typeof _args.options.skinpack === "boolean");
         const validVibrantVisuals = _args.options.vibrant_visuals === undefined || (typeof _args.options.vibrant_visuals === "boolean");
         const validPublish = _args.options.publish === undefined || (typeof _args.options.publish === "boolean");
+        const validCi = _args.options.ci === undefined || (typeof _args.options.ci === "boolean");
+        const validEula = _args.options["accept-eula"] === undefined || (typeof _args.options["accept-eula"] === "boolean");
 
-		return validName && validAuthor && validNamespace && validFormatVersion && validType && validSkinpack && validPublish && validVibrantVisuals;
+		return validName && validAuthor && validNamespace && validFormatVersion && validType && validSkinpack && validPublish && validVibrantVisuals && validCi && validEula;
 	},
 }).register();
 
+/**
+ * Whether init prompts. Without --name, --author or --namespace it asks for every option the flags left out;
+ * with all three it never prompts and uses defaults for the rest.
+ */
+export function isInteractive(args: InitCommandData): boolean {
+    const { name, author, namespace } = args.options;
+    return !name || !author || !namespace;
+}
+
 async function versionCheck(): Promise<void> {
+    const installed = Config.InstalledNetheriteVersion;
+    // Only stable releases are offered as updates, so a beta install would be downgraded.
+    if (installed.includes("beta")) return;
+
     try {
-        const installed = Config.InstalledNetheriteVersion;
         const remote = await Config.LatestNetheriteVersion;
 
         if (installed !== remote) {
@@ -141,13 +197,14 @@ async function versionCheck(): Promise<void> {
     }
 }
 
-async function getProjectBuildData(args: InitCommandData): Promise<ProjectOptions> {
+async function getProjectBuildData(args: InitCommandData, interactive: boolean): Promise<ProjectOptions> {
     const buildOptions: Partial<ProjectOptions> = {
         uuid: crypto.randomUUID(),
         version: "1.0.0",
     };
 
-    const latestVersion: string = (await ((await fetch("https://raw.githubusercontent.com/Mojang/bedrock-samples/refs/heads/main/version.json")).json())).latest.version
+    // Mojang publishes a four-part release version (1.26.60.5); a format_version keeps only the first three parts.
+    const latestVersion: string = toFormatVersion((await ((await fetch("https://raw.githubusercontent.com/Mojang/bedrock-samples/refs/heads/main/version.json")).json())).latest.version);
 
     if (args.options.name) {
         buildOptions.name = args.options.name;
@@ -182,23 +239,33 @@ async function getProjectBuildData(args: InitCommandData): Promise<ProjectOption
         }
 
         buildOptions.format_version = args.options.format_version;
+    } else if (!interactive) {
+        buildOptions.format_version = latestVersion;
     } else {
-        let val = prompt(`Please enter the format version of the project [default: ${latestVersion}]:`);
-        if (val === null || val === "") val = latestVersion;
+        let val: string | null;
+        do {
+            val = prompt(`Please enter the format version of the project [default: ${latestVersion}]:`);
+            if (val === null || val.trim() === "") val = latestVersion;
+            val = val.trim();
+            if (!isFormatVersion(val)) Logger.error(`Invalid format version "${val}", expected <major>.<minor>.<patch> such as 1.21.90`);
+        } while (!isFormatVersion(val));
 
         buildOptions.format_version = val;
     }
 
     if (args.options.vibrant_visuals !== undefined) {
         buildOptions.vibrant_visuals = args.options.vibrant_visuals;
+    } else if (!interactive) {
+        buildOptions.vibrant_visuals = true;
     } else {
-        const val = prompt(`Please enter the whether you want Vibrant Visuals enabled [default: true]:`);
-        if (val === null || val === "") buildOptions.vibrant_visuals = true;
-        else buildOptions.vibrant_visuals = Boolean(val);
+        const val = prompt(`Do you want Vibrant Visuals enabled? [Y/n]:`);
+        buildOptions.vibrant_visuals = val === null || val.trim() === "" || /^(y|yes|true)$/i.test(val.trim());
     }
 
     if (args.options.type) {
         buildOptions.type = args.options.type;
+    } else if (!interactive) {
+        buildOptions.type = "add-on";
     } else {
         let val = prompt("Please enter the type of the project (world, add-on, skin-pack) [default: add-on]:");
         if (val === null || !["world", "add-on", "skin-pack"].includes(val)) val = "add-on";
@@ -207,8 +274,10 @@ async function getProjectBuildData(args: InitCommandData): Promise<ProjectOption
     }
 
     if (buildOptions.type === "world") {
-        if (args.options.skinpack) {
+        if (args.options.skinpack !== undefined) {
             buildOptions.include_skin_pack = args.options.skinpack;
+        } else if (!interactive) {
+            buildOptions.include_skin_pack = false;
         } else {
             const val = confirm("Do you want to include a skin pack?:");
             buildOptions.include_skin_pack = val;
@@ -218,15 +287,15 @@ async function getProjectBuildData(args: InitCommandData): Promise<ProjectOption
     return buildOptions as ProjectOptions;
 }
 
-async function getProjectPublishData(project: ProjectOptions): Promise<GitHubPublishData> {
-    if (!confirm("Do you want to publish this project to GitHub?:")) {
+async function getProjectPublishData(project: ProjectOptions, interactive: boolean): Promise<GitHubPublishData> {
+    if (interactive && !confirm("Do you want to publish this project to GitHub?:")) {
         Deno.exit(0);
     }
 
-    const owner = await getNewRepoOwner();
+    const owner = await getNewRepoOwner(interactive);
 
     const defaultName = project.name.replace(/\s/g, "-")
-    let name = prompt(`Please enter the name of the GitHub repo [default: ${defaultName}]:`);
+    let name = interactive ? prompt(`Please enter the name of the GitHub repo [default: ${defaultName}]:`) : defaultName;
     if (name === null || name === "") name = defaultName;
 
     return {

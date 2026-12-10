@@ -1,15 +1,22 @@
 {
   "name": "@coldiron/netherite",
-  "version": "1.2.2-beta.0",
+  "version": "1.3.0",
   "tasks": {
     "dev": "deno run --allow-read --allow-write --allow-run --allow-env src/cli/cli.ts",
     "check": "deno check src/core/core.ts && deno check src/cli/cli.ts && deno check src/api/api.ts && deno check src/cli/install.ts",
     "encode": "deno run -A src/templates/encode.ts",
     "init": "cd .. && rm -rf Test && netherite init --name 'Test' --author 'Caleb Coldiron' --namespace 'cld_test' --format_version 'latest' --type 'world' --skinpack --vibrant_visuals --no-publish",
-    "install": "deno install -f -g -c deno.json --name netherite --allow-import --allow-read --allow-write --allow-run --allow-env --allow-net=localhost,jsr.io,raw.githubusercontent.com src/cli/cli.ts",
-    "test": "deno task install && deno task init"
+    "install": "deno install -f -g -c deno.json --name netherite --allow-import --allow-read --allow-write --allow-run --allow-env --allow-net=localhost,jsr.io,raw.githubusercontent.com,registry.npmjs.org,net-secondary.web.minecraft-services.net,www.minecraft.net src/cli/cli.ts",
+    "test": "deno test -A tests/unit",
+    "test:integration": "deno test -A tests/integration",
+    "test:all": "deno test -A tests",
+    "smoke": "deno task install && deno task init",
+    "schemas": "deno run --allow-read --allow-write --allow-env --allow-sys --allow-net=codeload.github.com,api.github.com scripts/schemas/generate.ts"
   },
   "license": "MIT",
+  "publish": {
+    "exclude": ["tests/", ".github/", "scripts/", ".cache/"]
+  },
   "exports": {
     "./install": "./src/cli/install.ts",
     "./cli": "./src/cli/cli.ts",
@@ -26,10 +33,14 @@
     "@std/collections": "jsr:@std/collections@^1.0.10",
     "@std/dotenv": "jsr:@std/dotenv@^0.225.3",
     "@std/fmt": "jsr:@std/fmt@^1.0.6",
+    "@std/jsonc": "jsr:@std/jsonc@^1.0.2",
     "@std/path": "jsr:@std/path@^1.0.8",
+    "@std/tar": "jsr:@std/tar@^0.1.9",
     "@std/uuid": "jsr:@std/uuid@^1.0.4",
+    "@std/yaml": "jsr:@std/yaml@^1.3.0",
     "esbuild": "npm:esbuild@^0.24.2",
     "esbuild-wasm": "npm:esbuild-wasm@^0.28.2",
+    "json-schema-to-typescript": "npm:json-schema-to-typescript@^15.0.4",
     "uuid": "npm:uuid@^11.1.0"
   }
 }

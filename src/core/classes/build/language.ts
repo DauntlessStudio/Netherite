@@ -1,7 +1,7 @@
 import * as path from "@std/path";
 import { writeTextToDist } from "../../utils/fileIO.ts";
 import { Config } from "../config.ts";
-import { formatText, Logger, sendToDist } from "../../utils/index.ts";
+import { formatText, isSafeLangName, Logger, sendToDist } from "../../utils/index.ts";
 import type { ClientLanguage, LangType } from "../../../api/types/index.ts";
 
 
@@ -15,6 +15,10 @@ export class Language {
      */
     private static readonly langData: Map<string, LangOutput> = new Map();
     private static readonly languageList: Set<LangType> = new Set(["en_US"]);
+    /**
+     * Behavior pack `texts` directories (project and modules) used to generate the BP `languages.json`.
+     */
+    private static readonly behaviorTextDirs: Set<string> = new Set();
 
     // Required because modules process before the build files are ingested
     private static finishedFirstBuild: boolean = false;
@@ -60,13 +64,21 @@ export class Language {
     }
 
     /**
+     * Registers a behavior pack `texts` directory whose `.lang` files contribute to the BP `languages.json`.
+     * @param dirPath The texts directory. Does not need to exist.
+     */
+    public static registerBehaviorTextsDir(dirPath: string): void {
+        this.behaviorTextDirs.add(path.resolve(dirPath));
+    }
+
+    /**
      * Adds lang entries from a virtual source (mod.ts files).
+     * Entries are additive, call {@link deleteLangData} first to clear previous entries from the source.
      * @param data The lang entry data.
      * @param source The source file (mod.ts).
      * @param langs The languages the entry should be added to.
      */
     public static ingestLangData(data: ClientLanguage, source: string, langs: LangType[]|"all"): void {
-        this.deleteLangData(source);
         const useLang: (LangType|"all")[] = langs === "all" ? ["all"] : langs;
 
         for (const lang of useLang) {
@@ -149,6 +161,13 @@ export class Language {
                 });
             }
 
+            // Language names become file names, so drop any that could form a path
+            for (const lang of outData.keys()) {
+                if (isSafeLangName(lang)) continue;
+                Logger.warn(`Skipped language "${lang}": not a valid language name, such as en_US.`);
+                outData.delete(lang);
+            }
+
             for (const [lang, langEntries] of outData) {
                 const langFile = path.join(path.join(Config.Paths.rp.root, "texts"), `${lang}.lang`);
                 writeTextToDist(langFile, this.buildContents(langEntries));
@@ -164,7 +183,7 @@ export class Language {
             }
         }
 
-        this.buildNonResourceLanguages();
+        this.buildBehaviorLanguages();
         this.finishedFirstBuild = true;
     }
 
@@ -208,19 +227,28 @@ export class Language {
     /**
      * Builds the lang data for worlds, behavior packs, and skin packs. A comparatively lightweight process.
      */
-    private static buildNonResourceLanguages(): void {
-        try {
-            const langEntries: LangType[] = [];
+    public static buildBehaviorLanguages(): void {
+        const langEntries = new Set<LangType>();
+        let foundDir = false;
 
-            for (const entry of Deno.readDirSync("./src/behavior_pack/texts")) {
-                if (!entry.name.endsWith(".lang")) continue;
-
-                const langKey = entry.name.replace(".lang", "") as LangType;
-                langEntries.push(langKey);
+        for (const dirPath of this.behaviorTextDirs) {
+            try {
+                for (const entry of Deno.readDirSync(dirPath)) {
+                    if (!entry.isFile || !entry.name.endsWith(".lang")) continue;
+                    langEntries.add(entry.name.replace(".lang", "") as LangType);
+                }
+                foundDir = true;
+            } catch (_error) {
+                // Directory doesn't exist
             }
-            writeTextToDist(path.join(path.join(Config.Paths.bp.root, "texts"), "languages.json"), JSON.stringify(langEntries, null, "\t"));
-        } catch (_error) {
-            // Do Nothing
+        }
+
+        if (foundDir && Config.Options.type !== "skin-pack") {
+            try {
+                writeTextToDist(path.join(path.join(Config.Paths.bp.root, "texts"), "languages.json"), JSON.stringify([...langEntries], null, "\t"));
+            } catch (_error) {
+                // Do Nothing
+            }
         }
 
         if (Config.Options.type === "world") {
@@ -281,6 +309,7 @@ export class Language {
     public static endWatch(): void {
         this.langData.clear();
         this.languageList.clear();
+        this.behaviorTextDirs.clear();
         this.finishedFirstBuild = false;
     }
 }

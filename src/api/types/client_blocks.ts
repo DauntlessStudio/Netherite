@@ -1,28 +1,20 @@
-export interface ClientBlocks {
-    [key: string]: Block;
-}
+import type * as Generated from "./generated/client_blocks.ts";
 
-interface Block {
-    sound?: string;
+/**
+ * A single block's client definition. Netherite adds `ambient_occlusion_exponent`, which vanilla uses but the schema
+ * doesn't list.
+ */
+export type ClientBlock = Generated.Block & {
+    /** How strongly ambient occlusion darkens the block. */
     ambient_occlusion_exponent?: number;
-    carried_textures?: string;
-    isotropic?: {
-        up?: boolean;
-        down?: boolean;
-        north?: boolean;
-        south?: boolean;
-        east?: boolean;
-        west?: boolean;
-    }|boolean;
-    textures?: {
-        up?: string;
-        down?: string;
-        north?: string;
-        south?: string;
-        east?: string;
-        west?: string;
-        side?: string;
-    }|string;
-    // deno-lint-ignore no-explicit-any
-    [key: string]: any;
-}
+};
+/** A block texture: one short texture name for every face, or one per face (`up`, `down`, `side`, `north`, ...). */
+export type ClientBlockTextures = Generated.Texture;
+/**
+ * The client block definitions (`RP/blocks.json`), keyed by block identifier, plus an optional `format_version`.
+ * Generated from the community Bedrock schemas, see `src/api/types/generated/client_blocks.ts`.
+ */
+export type ClientBlocks = {
+    format_version?: Generated.ClientBlocks["format_version"];
+    [identifier: string]: ClientBlock | Generated.ClientBlocks["format_version"];
+};

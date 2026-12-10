@@ -1,201 +1,105 @@
-// deno-lint-ignore-file no-empty-interface
-import type { Molang } from "./molang.ts";
+import type * as Generated from "./generated/server_block.ts";
+import type { Override } from "./open.ts";
 
+/**
+ * `minecraft:redstone_producer`: the block produces a redstone signal. `strongly_powered_face` is a single face (the
+ * schema types it as a list).
+ */
+export type BlockRedstoneProducer = Omit<Generated.RedstoneProducer, "strongly_powered_face"> & { strongly_powered_face?: BlockFace };
+/**
+ * A block's components (`minecraft:block` > `components`, or a permutation's `components`).
+ * Generated from the community Bedrock schemas, see `src/api/types/generated/server_block.ts`.
+ */
+export type BlockComponents = Override<Generated.Component, { "minecraft:redstone_producer"?: BlockRedstoneProducer }>;
+
+/** An `[x, y, z]` vector. */
 export type BlockVector = [number, number, number];
+/** A block face, as used by `minecraft:redstone_producer`. */
+export type BlockFace = NonNullable<Generated.RedstoneProducer["connected_faces"]>[number];
+/** How a block reacts to pistons, as used by `minecraft:movable`. */
+export type BlockMovementType = Generated.Movable["movement_type"];
+/** The offset of one axis of `minecraft:random_offset`. */
+export type BlockRandomOffsetEntry = Generated.ComponentsEntry;
 
-export type BlockCollisionBox = boolean | {
-  origin?: BlockVector;
-  size?: BlockVector;
-};
-
-export interface BlockCraftingTable {
-  table_name?: string;
-  crafting_tags?: string[];
-}
-
-export type BlockDestructibleByExplosion = boolean | {
-  explosion_resistance?: number;
-};
-
-export type BlockDestructibleByMining = boolean | {
-  seconds_to_destroy?: number;
-};
-
-export interface BlockDestructionParticles {
-  particle_count?: number;
-  texture?: string;
-  tint_method?: string;
-}
-
-export type BlockDisplayName = string;
-
-export interface BlockEmbeddedVisual {
-  geometry?: BlockGeometry;
-  material_instances?: BlockMaterialInstances;
-}
-
-export interface BlockEntityFallOn {
-  min_fall_distance?: number;
-}
-
-export type BlockFlammable = boolean | {
-    catch_chance_modifier?: number;
-    destroy_chance_modifier?: number;
-};
-
-export interface BlockFlowerPottable {
-}
-
-export type BlockFriction = number;
-
-export type BlockGeometry = string | {
-  identifier?: string;
-  culling?: string;
-  bone_visibility?: {
-    [key: string]: boolean | Molang;
-  };
-  uv_lock?: boolean | string[];
-};
-
-export interface BlockItemVisual {
-  geometry?: BlockGeometry;
-  material_instances?: BlockMaterialInstances;
-}
-
-export type BlockLightDampening = number;
-
-export type BlockLightEmission = number;
-
-export interface BlockLiquidDetection {
-  detection_rules?: {
-    liquid_type?: "water";
-    can_contain_liquid?: boolean;
-    on_liquid_touches?: "blocking" | "broken" | "no_reaction" | "popped";
-    stops_liquid_flowing_from_direction?: string[];
-  }[];
-}
-
-export type BlockLoot = string;
-
-export type BlockMapColor = string | BlockVector | {
-    color?: string;
-    tint_method?: string;
-};
-
-export interface BlockMaterialInstances {
-  [key: string]: {
-    texture?: string;
-    render_method?: string;
-    tint_method?: "alpha_test" | "alpha_test_single_sided" | "blend" | "double_sided" | "opaque" | "alpha_test_to_opaque" | "alpha_test_single_sided_to_opaque" | "blend_to_opaque";
-    ambient_occlusion?: boolean | number;
-    face_dimming?: boolean;
-    isotropic?: boolean;
-  };
-}
-
-export type BlockMovementType = "immovable" | "popped" | "push" | "push_pull";
-
-export interface BlockMovable {
-  movement_type?: BlockMovementType;
-  sticky?: BlockMovementType | "same";
-}
-
-export type BlockFace = "side" | "down" | "up" | "north" | "south" | "west" | "east";
-
-export interface BlockPlacementFilter {
-  conditions?: {
-    allowed_faces?: ("all" | BlockFace)[];
-    block_filter?: string | {
-      name?: string;
-      tags?: string;
-      states?: {
-        [key: string]: string | number | boolean;
-      };
-    };
-  }[];
-}
-
-export interface BlockPrecipitationInteractions {
-  precipitation_behavior?: "none" | "obstruct_rain" | "obstruct_rain_accumulate_snow";
-}
-
-export interface BlockRandomOffsetEntry {
-  steps?: number;
-  range?: {
-    min?: number;
-    max?: number;
-  };
-}
-
-export interface BlockRandomOffset {
-  x: BlockRandomOffsetEntry;
-  y: BlockRandomOffsetEntry;
-  z: BlockRandomOffsetEntry;
-}
-
-export interface BlockRedstoneConductivity {
-  redstone_conductor?: boolean;
-  allows_wire_to_step_down?: boolean;
-}
-
-export interface BlockRedstoneProducer {
-  power?: number;
-  strongly_powered_face?: BlockFace;
-  connected_faces?: BlockFace[];
-  transform_relative?: boolean;
-}
-
-export interface BlockReplaceable {
-}
-
-export type BlockSelectionBox = boolean | {
-  origin?: BlockVector;
-  size?: BlockVector;
-};
-
-export interface BlockTick {
-  interval_range?: [number, number];
-  looping?: boolean;
-}
-
-export interface BlockTransformation {
-  rotation?: BlockVector;
-  rotation_pivot?: BlockVector;
-  scale?: BlockVector;
-  scale_pivot?: BlockVector;
-  translation?: BlockVector;
-}
-
-export interface BlockComponents {
-    "minecraft:collision_box"?: BlockCollisionBox;
-    "minecraft:crafting_table"?: BlockCraftingTable;
-    "minecraft:destructible_by_explosion"?: BlockDestructibleByExplosion;
-    "minecraft:destructible_by_mining"?: BlockDestructibleByMining;
-    "minecraft:destruction_particles"?: BlockDestructionParticles;
-    "minecraft:display_name"?: BlockDisplayName;
-    "minecraft:embedded_visual"?: BlockEmbeddedVisual;
-    "minecraft:entity_fall_on"?: BlockEntityFallOn;
-    "minecraft:flammable"?: BlockFlammable;
-    "minecraft:flower_pottable"?: BlockFlowerPottable;
-    "minecraft:friction"?: BlockFriction;
-    "minecraft:geometry"?: BlockGeometry;
-    "minecraft:item_visual"?: BlockItemVisual;
-    "minecraft:light_dampening"?: BlockLightDampening;
-    "minecraft:light_emission"?: BlockLightEmission;
-    "minecraft:liquid_detection"?: BlockLiquidDetection;
-    "minecraft:loot"?: BlockLoot;
-    "minecraft:map_color"?: BlockMapColor;
-    "minecraft:material_instances"?: BlockMaterialInstances;
-    "minecraft:movable"?: BlockMovable;
-    "minecraft:placement_filter"?: BlockPlacementFilter;
-    "minecraft:precipitation_interactions"?: BlockPrecipitationInteractions;
-    "minecraft:random_offset"?: BlockRandomOffset;
-    "minecraft:redstone_conductivity"?: BlockRedstoneConductivity;
-    "minecraft:redstone_producer"?: BlockRedstoneProducer;
-    "minecraft:replaceable"?: BlockReplaceable;
-    "minecraft:selection_box"?: BlockSelectionBox;
-    "minecraft:tick"?: BlockTick;
-    "minecraft:transformation"?: BlockTransformation;
-    // deno-lint-ignore no-explicit-any
-    [key: string]: any;
-}
+/** `minecraft:block_entity` */
+export type BlockBlockEntity = NonNullable<BlockComponents["minecraft:block_entity"]>;
+/** `minecraft:chest_obstruction` */
+export type BlockChestObstruction = NonNullable<BlockComponents["minecraft:chest_obstruction"]>;
+/** `minecraft:collision_box` */
+export type BlockCollisionBox = NonNullable<BlockComponents["minecraft:collision_box"]>;
+/** `minecraft:connection_rule` */
+export type BlockConnectionRule = NonNullable<BlockComponents["minecraft:connection_rule"]>;
+/** `minecraft:crafting_table` */
+export type BlockCraftingTable = NonNullable<BlockComponents["minecraft:crafting_table"]>;
+/** `minecraft:destructible_by_explosion` */
+export type BlockDestructibleByExplosion = NonNullable<BlockComponents["minecraft:destructible_by_explosion"]>;
+/** `minecraft:destructible_by_mining` */
+export type BlockDestructibleByMining = NonNullable<BlockComponents["minecraft:destructible_by_mining"]>;
+/** `minecraft:destruction_particles` */
+export type BlockDestructionParticles = NonNullable<BlockComponents["minecraft:destruction_particles"]>;
+/** `minecraft:display_name` */
+export type BlockDisplayName = NonNullable<BlockComponents["minecraft:display_name"]>;
+/** `minecraft:embedded_visual` */
+export type BlockEmbeddedVisual = NonNullable<BlockComponents["minecraft:embedded_visual"]>;
+/** `minecraft:enchantment_power_transmitter` */
+export type BlockEnchantmentPowerTransmitter = NonNullable<BlockComponents["minecraft:enchantment_power_transmitter"]>;
+/** `minecraft:flammable` */
+export type BlockFlammable = NonNullable<BlockComponents["minecraft:flammable"]>;
+/** `minecraft:flower_pottable` */
+export type BlockFlowerPottable = NonNullable<BlockComponents["minecraft:flower_pottable"]>;
+/** `minecraft:friction` */
+export type BlockFriction = NonNullable<BlockComponents["minecraft:friction"]>;
+/** `minecraft:geometry` */
+export type BlockGeometry = NonNullable<BlockComponents["minecraft:geometry"]>;
+/** `minecraft:instrument_sound` */
+export type BlockInstrumentSound = NonNullable<BlockComponents["minecraft:instrument_sound"]>;
+/** `minecraft:item_visual` */
+export type BlockItemVisual = NonNullable<BlockComponents["minecraft:item_visual"]>;
+/** `minecraft:leashable` */
+export type BlockLeashable = NonNullable<BlockComponents["minecraft:leashable"]>;
+/** `minecraft:light_dampening` */
+export type BlockLightDampening = NonNullable<BlockComponents["minecraft:light_dampening"]>;
+/** `minecraft:light_emission` */
+export type BlockLightEmission = NonNullable<BlockComponents["minecraft:light_emission"]>;
+/** `minecraft:liquid_detection` */
+export type BlockLiquidDetection = NonNullable<BlockComponents["minecraft:liquid_detection"]>;
+/** `minecraft:loot` */
+export type BlockLoot = NonNullable<BlockComponents["minecraft:loot"]>;
+/** `minecraft:map_color` */
+export type BlockMapColor = NonNullable<BlockComponents["minecraft:map_color"]>;
+/** `minecraft:material_instances` */
+export type BlockMaterialInstances = NonNullable<BlockComponents["minecraft:material_instances"]>;
+/** `minecraft:movable` */
+export type BlockMovable = NonNullable<BlockComponents["minecraft:movable"]>;
+/** `minecraft:neighbor_change` */
+export type BlockNeighborChange = NonNullable<BlockComponents["minecraft:neighbor_change"]>;
+/** `minecraft:placement_filter` */
+export type BlockPlacementFilter = NonNullable<BlockComponents["minecraft:placement_filter"]>;
+/** `minecraft:precipitation_interactions` */
+export type BlockPrecipitationInteractions = NonNullable<BlockComponents["minecraft:precipitation_interactions"]>;
+/** `minecraft:random_offset` */
+export type BlockRandomOffset = NonNullable<BlockComponents["minecraft:random_offset"]>;
+/** `minecraft:redstone_conductivity` */
+export type BlockRedstoneConductivity = NonNullable<BlockComponents["minecraft:redstone_conductivity"]>;
+/** `minecraft:redstone_consumer` */
+export type BlockRedstoneConsumer = NonNullable<BlockComponents["minecraft:redstone_consumer"]>;
+/** `minecraft:replaceable` */
+export type BlockReplaceable = NonNullable<BlockComponents["minecraft:replaceable"]>;
+/** `minecraft:selection_box` */
+export type BlockSelectionBox = NonNullable<BlockComponents["minecraft:selection_box"]>;
+/** `minecraft:sound` */
+export type BlockSound = NonNullable<BlockComponents["minecraft:sound"]>;
+/** `minecraft:support` */
+export type BlockSupport = NonNullable<BlockComponents["minecraft:support"]>;
+/** `minecraft:tags` */
+export type BlockTags = NonNullable<BlockComponents["minecraft:tags"]>;
+/** `minecraft:transformation` */
+export type BlockTransformation = NonNullable<BlockComponents["minecraft:transformation"]>;
+/** `minecraft:vibration_properties` */
+export type BlockVibrationProperties = NonNullable<BlockComponents["minecraft:vibration_properties"]>;
+/** `minecraft:custom_components` */
+export type BlockCustomComponents = NonNullable<BlockComponents["minecraft:custom_components"]>;
+/** `minecraft:tick` */
+export type BlockTick = NonNullable<BlockComponents["minecraft:tick"]>;
+/** `minecraft:entity_fall_on` */
+export type BlockEntityFallOn = NonNullable<BlockComponents["minecraft:entity_fall_on"]>;

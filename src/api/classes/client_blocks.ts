@@ -15,6 +15,8 @@ export class MinecraftClientBlocks extends MinecraftWriteable<ClientBlocks, Clie
     }
 
     protected override validate(): ClientBlocks {
+        this.minecraftObj.format_version ??= "1.0.0";
+
         return this.minecraftObj;
     }
 

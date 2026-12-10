@@ -10,6 +10,7 @@ export * from "./server_block_components.ts";
 export * from "./server_item.ts";
 export * from "./server_item_components.ts";
 export * from "./server_recipe.ts";
+export * from "./server_loot_item_functions.ts";
 export * from "./server_loot_table.ts";
 export * from "./server_trade_table.ts";
 export * from "./client_attachable.ts";
@@ -26,3 +27,12 @@ export * from "./client_render_controller.ts";
 export * from "./client_language.ts";
 export * from "./skins.ts";
 export * from "./float.ts";
+export * from "./client_particle.ts";
+export * from "./client_material.ts";
+export * from "./server_crafting_item_catalog.ts";
+export * from "./open.ts";
+/**
+ * Every type generated from the community Bedrock schemas, one namespace per file format
+ * (for example `Generated.ClientEntity.Description`). The named types above are aliases over these.
+ */
+export type * as Generated from "./generated/index.ts";

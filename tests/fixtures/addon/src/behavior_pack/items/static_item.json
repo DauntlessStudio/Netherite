@@ -1,0 +1,9 @@
+{
+	"format_version": "$FORMATVERSION",
+	"minecraft:item": {
+		"description": {
+			"identifier": "$NAMESPACE:static_item"
+		},
+		"components": {}
+	}
+}

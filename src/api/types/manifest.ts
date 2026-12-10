@@ -1,31 +1,15 @@
-export interface Manifest {
-    format_version: number;
-    header: {
-        name: string;
-        uuid: string;
-        version: number[];
-        description?: string;
-        pack_scope?: string;
-        lock_template_options?: boolean;
-        allow_random_seed?: boolean;
-        min_engine_version?: number[];
-        base_game_version?: number[];
-    };
-    modules: {
-        type: string;
-        uuid: string;
-        version: number[];
-        language?: string;
-        entry?: string;
-    }[];
-    dependencies?: {
-        uuid?: string;
-        module_name?: string;
-        version: number[]|string;
-    }[];
-    metadata?: {
-        product_type?: string;
-        authors?: string[];
-    };
-    capabilities?: ("script_eval" | "chemistry" | "editorExtension" | "experimental_custom_ui" | "pbr" | "raytraced")[];
-}
+import type * as Generated from "./generated/manifest.ts";
+
+/**
+ * A pack manifest of any format version (1, 2 or 3).
+ * Generated from the community Bedrock schemas, see `src/api/types/generated/manifest.ts`.
+ */
+export type Manifest = Generated.Manifest;
+/** A `format_version: 1` manifest, used by skin packs. */
+export type ManifestV1 = Generated.ManifestV1Schema;
+/** A `format_version: 2` manifest, which Netherite generates for behavior, resource and world packs. */
+export type ManifestV2 = Generated.ManifestV2Schema;
+/** A `format_version: 3` manifest. */
+export type ManifestV3 = Generated.ManifestV3Schema;
+/** A `[major, minor, patch]` version as used in manifests. */
+export type ManifestVersion = Generated.VersionNumbering;

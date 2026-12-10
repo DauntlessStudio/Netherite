@@ -37,23 +37,50 @@ export function doesPathExist(path: string): boolean {
     }
 }
 
-export async function sendToDist(src: string, dest: string, excludeGlob: string[] = []): Promise<void> {
+/**
+ * Removes a file or directory, doing nothing if it is already gone.
+ * @returns Whether anything was removed.
+ * @throws Any error other than the path not existing.
+ */
+export function removeIfExists(target: string, options?: Deno.RemoveOptions): boolean {
+    try {
+        Deno.removeSync(target, options);
+        return true;
+    } catch (error) {
+        if (error instanceof Deno.errors.NotFound) return false;
+        throw error;
+    }
+}
+
+/**
+ * Replaces the keywords {@link sendToDist} resolves in destination paths.
+ */
+export function resolveDistPath(dest: string): string {
+    return dest
+        .replace("$PATH", path.join(Config.StudioName, Config.PackName))
+        .replace("$NAMESPACE", Config.Options.namespace);
+}
+
+/**
+ * Copies a file or directory into the dist, replacing keywords.
+ * @param onFile Called with the source and destination of every file written.
+ */
+export async function sendToDist(src: string, dest: string, excludeGlob: string[] = [], onFile?: (src: string, dest: string) => void): Promise<void> {
     if (excludeGlob.some(glob => path.globToRegExp(glob).test(src))) {
         return;
     }
-    
-    dest = dest.replace("$PATH", path.join(Config.StudioName, Config.PackName));
-    dest = dest.replace("$NAMESPACE", Config.Options.namespace);
-    
+
+    dest = resolveDistPath(dest);
+
     try {
         const stat = Deno.statSync(src);
-        
+
         if (stat.isDirectory) {
             Deno.mkdirSync(dest, {recursive: true});
 
             for (const entry of Deno.readDirSync(src)) {
                 try {
-                    sendToDist(path.join(src, entry.name), path.join(dest, entry.name), excludeGlob);
+                    sendToDist(path.join(src, entry.name), path.join(dest, entry.name), excludeGlob, onFile);
 
                     if (!Deno.readDirSync(dest).toArray().length) {
                         Deno.removeSync(dest);
@@ -67,6 +94,7 @@ export async function sendToDist(src: string, dest: string, excludeGlob: string[
                 const content = Deno.readFileSync(src);
                 writeBufferToDist(dest, content);
             });
+            onFile?.(src, dest);
         }
     } catch (_error) {
         Logger.warn(`Failed to process file ${src}`);
@@ -86,7 +114,7 @@ export function writeBufferToDist(dest: string, content: Uint8Array): void {
 export function writeTextToDist(dest: string, content: string, overwrite: boolean = true): void {
     Deno.mkdirSync(path.dirname(dest), {recursive: true});
     
-    const modifiedContent = keywordReplacer(content, Config.Options);
+    const modifiedContent = keywordReplacer(content, Config.Options, {beta: Config.Beta});
     
     try {
         Deno.writeTextFileSync(dest, modifiedContent, {createNew: !overwrite});

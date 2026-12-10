@@ -10,6 +10,8 @@ export interface WriteableResponse<T> {
 export class ModuleManager {
     private static daemon?: Deno.ChildProcess;
     private static port: number = 0;
+    /** Set when the current daemon exits on its own, e.g. because it could not bind its port. */
+    private static daemonExit?: Deno.CommandStatus;
 
     /**
      * Spawns the daemon process with the ability to read and write output via stdin and stdout.
@@ -17,7 +19,12 @@ export class ModuleManager {
     private static startup(): void {
         if (this.daemon) return;
 
-        Deno.serve({hostname: "localhost", port: 0, onListen: ({port}) => {this.port = port}}, () => new Response()).shutdown();
+        // Reserve a free port, then release it for the daemon. Deno.listen + close() frees the port synchronously;
+        // a Deno.serve(...).shutdown() probe frees it asynchronously, and on Linux the daemon then failed to bind
+        // it with AddrInUse.
+        const probe = Deno.listen({hostname: "localhost", port: 0});
+        this.port = (probe.addr as Deno.NetAddr).port;
+        probe.close();
 
         const task = new Deno.Command("deno", {
             args: [
@@ -35,6 +42,11 @@ export class ModuleManager {
         }).spawn();
 
         this.daemon = task;
+        this.daemonExit = undefined;
+        task.status.then((status) => {
+            // Ignore exits caused by shutdown(), which clears the daemon first.
+            if (this.daemon === task) this.daemonExit = status;
+        });
     }
 
     /**
@@ -58,10 +70,27 @@ export class ModuleManager {
 
         script = script.replaceAll("\\", "/");
 
-        const response = await fetch(`http://localhost:${this.port}`, {
-            method: "POST",
-            body: JSON.stringify({script, options}),
-        });
+        // The daemon needs a moment to start listening. Windows retries refused
+        // connections for ~1s so this race is hidden there; Linux/macOS fail instantly.
+        let response: Response | undefined;
+        for (let attempt = 0; ; attempt++) {
+            try {
+                response = await fetch(`http://localhost:${this.port}`, {
+                    method: "POST",
+                    body: JSON.stringify({script, options}),
+                });
+                break;
+            } catch (error) {
+                if (this.daemonExit) {
+                    const code = this.daemonExit.code;
+                    this.daemon = undefined;
+                    this.daemonExit = undefined;
+                    throw new Error(`The module daemon exited (code ${code}) before it could process "${script}". See the error above.`);
+                }
+                if (attempt >= 100) throw error;
+                await new Promise((resolve) => setTimeout(resolve, 100));
+            }
+        }
 
         switch (response.status) {
             case 200:
@@ -105,18 +134,65 @@ export class ModuleWriter {
         this.writeables.push(writeable);
     }
 
-    private static async run(data: { script: string, options: unknown }): Promise<WriteableResponse<unknown>[]> {
-        const url = new URL("file://" + data.script + `?t=${Date.now()}`);
-        await import(url.toString());
+    /**
+     * Runs in a new Worker for each script. A Worker has its own module map, so the script and everything it imports
+     * are loaded from disk again: a changed dependency is picked up, and a shared file that constructs writeables at
+     * module scope registers them for every script that imports it. Runs also share no state.
+     * Must stay self-contained: it is stringified into the Worker's source.
+     */
+    private static readonly workerMain = (): void => {
+        const scope = self as unknown as {
+            onmessage: (event: MessageEvent<{ script: string, options: unknown }>) => void;
+            postMessage: (message: unknown) => void;
+        };
 
-        const responses: WriteableResponse<unknown>[] = [];
+        scope.onmessage = async (event: MessageEvent<{ script: string, options: unknown }>) => {
+            const { script, options } = event.data;
 
-        for (const worker of this.writeables) {
-            responses.push(await worker.generate(data.options));
-        }
+            try {
+                // Expose the project context before importing, so writeables constructed at module scope can read it.
+                // Deep-frozen so mod files cannot change it.
+                const freeze = (value: unknown): unknown => {
+                    if (value && typeof value === "object" && !Object.isFrozen(value)) {
+                        Object.values(value).forEach(freeze);
+                        Object.freeze(value);
+                    }
+                    return value;
+                };
+                (self as any).netherite = options === undefined ? undefined : freeze(options);
 
-        this.writeables.length = 0; // Clear the registry before next run
-        return responses;
+                // The API's ModuleWriter registers into this array when it is first evaluated, inside this Worker.
+                const writeables: WriteableModule<unknown, unknown>[] = (self as any).writeables = [];
+
+                await import(new URL("file://" + script).toString());
+
+                const responses: WriteableResponse<unknown>[] = [];
+                for (const writeable of writeables) {
+                    responses.push(await writeable.generate(options));
+                }
+
+                scope.postMessage({ ok: true, responses });
+            } catch (error) {
+                scope.postMessage({ ok: false, message: String(error) });
+            }
+        };
+    };
+
+    private static run(data: { script: string, options: unknown }): Promise<WriteableResponse<unknown>[]> {
+        const source = `(${this.workerMain.toString()})();`;
+        const worker = new Worker("data:application/typescript;base64," + btoa(source), { type: "module" });
+
+        return new Promise<WriteableResponse<unknown>[]>((resolve, reject) => {
+            worker.onmessage = (event: MessageEvent<{ ok: boolean, responses?: WriteableResponse<unknown>[], message?: string }>) => {
+                if (event.data.ok) resolve(event.data.responses ?? []);
+                else reject(event.data.message);
+            };
+            worker.onerror = (event: ErrorEvent) => {
+                event.preventDefault();
+                reject(event.message);
+            };
+            worker.postMessage(data);
+        }).finally(() => worker.terminate());
     }
 
     protected static start(): void {

@@ -1,4 +1,6 @@
-import { type WriteableResponse, type ModuleWriteable, ModuleWriter, deepMerge, type ModuleResponse } from "../../core/core.ts";
+import type { WriteableResponse, ModuleWriteable, ModuleResponse } from "../../core/core.ts";
+import { ModuleWriter } from "../../core/classes/build/worker.ts";
+import { deepMerge } from "../../core/utils/object.ts";
 
 /**
  * The base class for working with writeable files using Netherite's `*.mod.ts` pattern. Should not be used directly.

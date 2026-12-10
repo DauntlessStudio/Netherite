@@ -4,7 +4,7 @@ import { v4 } from "uuid";
 import * as path from "@std/path";
 import type { EnvironmentType, ProjectOptions } from "./project.ts";
 import { Buffer } from "node:buffer";
-import { JSONCParse, Logger } from "../utils/index.ts";
+import { assertFormatVersion, assertSafeNamespace, JSONCParse, Logger } from "../utils/index.ts";
 import { ModuleManager } from "./index.ts";
 import deno from "../../../deno.json" with {type: "json" };
 
@@ -36,7 +36,12 @@ export class Config {
     private static studioName: string;
     private static packName: string;
     private static meta?: JSRMeta;
-    
+
+    /**
+     * Set by `--beta` on `build`/`export`. When false, `-beta` `@minecraft/*` modules are left out of the manifest.
+     */
+    public static Beta: boolean = false;
+
     public static get Options() : ProjectOptions {
         if (!this.options) {
             Logger.error("No config options set, is your netherite.config.ts file missing?");
@@ -196,13 +201,30 @@ export class Config {
             throw new Error("No config file found in the root of your project, please create a netherite.config.ts file.");
         }
         
+        let config: Omit<ProjectOptions, "environment">;
         try {
             // Environment is ommitted because it is provided by Netherite rather than the config file.
             const value = await ModuleManager.run<Omit<ProjectOptions, "environment">>(path.join(Deno.cwd(), "netherite.config.ts"));
-            this.setOptions({environment, ...value[0].response});
+            config = value[0].response;
         } catch (error) {
             throw `Encountered fatal issue processing netherite.config.ts. [${error}]\nAborting...`;
         }
+
+        // $FORMATVERSION is written into pack files, where Minecraft cannot parse a four-part version.
+        try {
+            assertFormatVersion(config.format_version);
+        } catch (error) {
+            throw `netherite.config.ts: ${(error as Error).message}`;
+        }
+
+        // The namespace becomes part of the output directories, so it must not be able to form a path.
+        try {
+            assertSafeNamespace(config.namespace);
+        } catch (error) {
+            throw `netherite.config.ts: ${(error as Error).message}`;
+        }
+
+        this.setOptions({environment, ...config});
     }
 
     public static async getUUID(category: string): Promise<string> {

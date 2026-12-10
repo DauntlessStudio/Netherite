@@ -1,52 +1,35 @@
+import type * as Generated from "./generated/server_block.ts";
 import type { BlockComponents } from "./server_block_components.ts";
 
-interface ServerBlockDescription {
-    identifier?: string;
-    menu_category?: {
-        category: "construction" | "equipment" | "items" | "nature" | "none";
-        group?: string;
-        is_hidden_in_commands?: boolean;
-    };
-    states?: {
-        [key: string]: boolean[] | string[] | number[] | {
-            values?: {
-                min?: number;
-                max?: number;
-            }
-        };
-    };
-    traits?: ServerBlockTraits;
-}
+/** A block's `description`: identifier, creative menu placement, states and traits. */
+export type ServerBlockDescription = Generated.BlockDescription;
+/** Where a block appears in the creative inventory and recipe book. */
+export type ServerBlockMenuCategory = Generated.MenuCategory;
+/** The `states` of a block, keyed by state name. */
+export type ServerBlockStates = Generated.States;
+/** The `traits` of a block, such as `minecraft:placement_direction`. */
+export type ServerBlockTraits = Generated.Traits;
+/** A permutation: components applied while `condition` is true. */
+export type ServerBlockPermutation = Generated.Permutation;
 
-interface ServerBlockPermutation {
-    condition: string;
-    components: BlockComponents;
-}
-
-interface ServerBlockTraits {
-    "minecraft:placement_direction"?: {
-        enabled_states?: ("minecraft:cardinal_direction" | "minecraft:facing_direction")[];
-        y_rotation_offset?: number;
-    };
-    "minecraft:placement_position"?: {
-        enabled_states?: ("minecraft:block_face" | "minecraft:vertical_half")[];
-    };
-}
-
+/**
+ * A block file (`BP/blocks/*.json`), as written to the pack.
+ * Generated from the community Bedrock schemas, see `src/api/types/generated/server_block.ts`.
+ */
 export interface ServerBlockStrict {
-    format_version: string;
+    format_version: Generated.FormatVersion;
     "minecraft:block": {
         description: ServerBlockDescription;
         components: BlockComponents;
         permutations?: ServerBlockPermutation[];
-    }
+    };
 }
-
+/** A block file in which `format_version` and any part of `minecraft:block` may be left out. */
 export interface ServerBlockLoose {
-    format_version?: string;
+    format_version?: Generated.FormatVersion;
     "minecraft:block"?: {
         description?: Partial<ServerBlockDescription>;
         components?: BlockComponents;
         permutations?: ServerBlockPermutation[];
-    }
+    };
 }
