@@ -1,5 +1,5 @@
 import { assertEquals } from "@std/assert";
-import { parseModuleVersion, parseScriptDependencies } from "../../src/core/utils/manifest_deps.ts";
+import { isNativeMinecraftModule, parseModuleVersion, parseScriptDependencies } from "../../src/core/utils/manifest_deps.ts";
 
 Deno.test("parseModuleVersion handles stable, ranged and beta specifiers", () => {
     assertEquals(parseModuleVersion("npm:@minecraft/server@2.0.0"), "2.0.0");
@@ -23,6 +23,7 @@ const imports = {
     "@minecraft/debug-utilities": "npm:@minecraft/debug-utilities@1.0.0-beta.1.21.90-stable",
     "@minecraft/math": "npm:@minecraft/math@^2.2.0",
     "@minecraft/vanilla-data": "npm:@minecraft/vanilla-data@^1.21.90",
+    "@minecraft/gameplay-utilities": "npm:@minecraft/gameplay-utilities@^1.0.0",
     "@minecraft/server/": "npm:/@minecraft/server@^2.0.0/",
 };
 
@@ -54,6 +55,7 @@ Deno.test("parseScriptDependencies ignores non-native @minecraft libraries and s
 
     assertEquals(names.includes("@minecraft/math"), false);
     assertEquals(names.includes("@minecraft/vanilla-data"), false);
+    assertEquals(names.includes("@minecraft/gameplay-utilities"), false);
     assertEquals(names.includes("@minecraft/server/"), false);
 });
 
@@ -66,4 +68,19 @@ Deno.test("parseScriptDependencies reports unparseable versions", () => {
 
 Deno.test("parseScriptDependencies handles a missing import map", () => {
     assertEquals(parseScriptDependencies(undefined, { beta: false }), { dependencies: [], skipped: [], errors: [] });
+});
+
+Deno.test("isNativeMinecraftModule keeps game modules external and bundles libraries", () => {
+    assertEquals(isNativeMinecraftModule("@minecraft/server"), true);
+    assertEquals(isNativeMinecraftModule("@minecraft/server-ui"), true);
+    assertEquals(isNativeMinecraftModule("@minecraft/server/sub"), true);
+    assertEquals(isNativeMinecraftModule("@minecraft/math"), false);
+    assertEquals(isNativeMinecraftModule("@minecraft/math/vector3"), false);
+    assertEquals(isNativeMinecraftModule("@minecraft/math@2.4.1"), false);
+    assertEquals(isNativeMinecraftModule("@minecraft/vanilla-data@1.26.70/lib/index.js"), false);
+    assertEquals(isNativeMinecraftModule("@minecraft/server@2.0.0"), true);
+    assertEquals(isNativeMinecraftModule("@minecraft/vanilla-data"), false);
+    assertEquals(isNativeMinecraftModule("@minecraft/gameplay-utilities"), false);
+    assertEquals(isNativeMinecraftModule("@std/path"), false);
+    assertEquals(isNativeMinecraftModule("@minecraft"), false);
 });
