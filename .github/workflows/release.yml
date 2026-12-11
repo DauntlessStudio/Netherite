@@ -1,0 +1,61 @@
+name: Release
+
+# Creates the v<version> tag and GitHub release once a version from deno.json has been published to JSR.
+# A push to main that doesn't change the version finds its tag already there and does nothing.
+on:
+  workflow_run:
+    workflows: [Publish]
+    types: [completed]
+    branches: [main]
+
+jobs:
+  release:
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Read version
+        id: version
+        run: |
+          version="$(jq -r .version deno.json)"
+          tag="v$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
+            echo "Tag $tag already exists; nothing to release."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create release
+        if: steps.version.outputs.exists == 'false'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          # The changelog section for this version, without its heading, up to the next "## [".
+          awk -v heading="## [$VERSION]" '
+            index($0, "## [") == 1 { if (found) exit; found = ($0 == heading); next }
+            found
+          ' changelog.md > notes.md
+
+          args=(--target "$HEAD_SHA" --title "$TAG" --generate-notes)
+          if [ -s notes.md ]; then
+            args+=(--notes-file notes.md)
+          else
+            echo "::warning::No '## [$VERSION]' section in changelog.md; using generated notes only."
+          fi
+          if [[ "$VERSION" == *-* ]]; then
+            args+=(--prerelease --latest=false)
+          fi
+
+          gh release create "$TAG" "${args[@]}"

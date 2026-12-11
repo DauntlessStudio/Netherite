@@ -1,4 +1,7 @@
 # Changelog
+## [1.3.1]
+- `@minecraft/math`, `@minecraft/vanilla-data` and `@minecraft/gameplay-utilities` are bundled into `main.js` again. 1.3.0 left them as imports that the game can't resolve. Only native script modules such as `@minecraft/server` stay as imports.
+- `@minecraft/gameplay-utilities` in `deno.json` is no longer added to the behavior pack manifest as a dependency.
 ## [1.3.0]
 - `netherite init` no longer prompts when `--name`, `--author` and `--namespace` are given, so agents and scripts can run it. Other options use defaults when left out: the latest `format_version`, an `add-on` with Vibrant Visuals and, for worlds, no skin pack. Such a run publishes to GitHub only with `--publish`, to your own account with the project name as the repo name. When any of the three is missing, init prompts for every option not given, as before. Without a terminal it then exits with an error naming the three flags, instead of exiting silently.
 - `netherite init` checks for a newer Netherite only when it prompts, and never offers an update when a beta is installed.

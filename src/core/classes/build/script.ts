@@ -4,6 +4,20 @@ import {denoPlugins} from "@luca/esbuild-deno-loader";
 import { Config } from "../config.ts";
 import { writeTextToDist } from "../../utils/index.ts";
 import { Logger } from "../../utils/logger.ts";
+import { isNativeMinecraftModule } from "../../utils/manifest_deps.ts";
+
+/**
+ * Leaves native `@minecraft/*` script modules (which the game provides) as imports, and lets library packages such as
+ * `@minecraft/math` and `@minecraft/vanilla-data` fall through to the Deno loader so they are bundled.
+ * Must be registered before `denoPlugins()`, since esbuild runs onResolve callbacks in plugin order.
+ */
+const minecraftExternals: esbuild.Plugin = {
+    name: "netherite-minecraft-externals",
+    setup(build) {
+        build.onResolve({ filter: /^@minecraft\// }, (args) =>
+            isNativeMinecraftModule(args.path) ? { path: args.path, external: true } : undefined);
+    },
+};
 
 export class Script {
     private static buildOptions?: esbuild.BuildOptions;
@@ -24,9 +38,8 @@ export class Script {
         }
     
         this.buildOptions = {
-            plugins: [...denoPlugins()],
+            plugins: [minecraftExternals, ...denoPlugins()],
             entryPoints: ["./src/behavior_pack/scripts/main.ts"],
-            external: ["@minecraft/*"],
             outfile: Config.Paths.bp.scripts + `/main.js`,
             bundle: true,
             sourcemap: "inline",

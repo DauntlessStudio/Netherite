@@ -5,9 +5,21 @@
 export const NON_NATIVE_MINECRAFT_PACKAGES: readonly string[] = [
     "@minecraft/math",
     "@minecraft/vanilla-data",
+    "@minecraft/gameplay-utilities",
     "@minecraft/core-build-tasks",
     "@minecraft/creator-tools",
 ];
+
+/**
+ * Whether an import specifier refers to a native `@minecraft/*` script module that the game provides at runtime,
+ * as opposed to a library in {@link NON_NATIVE_MINECRAFT_PACKAGES} that must be bundled into the script.
+ * Subpaths such as `@minecraft/math/vector3` and versioned specifiers such as `@minecraft/math@2.4.1` (which the Deno
+ * loader resolves import map entries to) are judged by their package name.
+ */
+export function isNativeMinecraftModule(specifier: string): boolean {
+    const name = specifier.match(/^@minecraft\/[^/@]+/)?.[0];
+    return name !== undefined && !NON_NATIVE_MINECRAFT_PACKAGES.includes(name);
+}
 
 export interface ScriptDependency {
     module_name: string;
@@ -36,7 +48,7 @@ export function parseScriptDependencies(imports: Record<string, string> | undefi
     for (const [key, value] of Object.entries(imports ?? {})) {
         // Only bare package names; skip subpath mappings such as "@minecraft/server/".
         if (!/^@minecraft\/[a-z0-9-]+$/.test(key)) continue;
-        if (NON_NATIVE_MINECRAFT_PACKAGES.includes(key)) continue;
+        if (!isNativeMinecraftModule(key)) continue;
 
         const version = parseModuleVersion(value);
 
