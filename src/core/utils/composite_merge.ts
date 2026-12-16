@@ -4,6 +4,7 @@ import type {
     ServerCraftingGroup,
     ServerCraftingItem,
     ServerCraftingItemCatalog,
+    Skins,
 } from "../../api/types/index.ts";
 
 const CATALOG_KEY = "minecraft:crafting_items_catalog";
@@ -98,5 +99,19 @@ export function mergeMaterials(target: ClientMaterials, source: ClientMaterials)
         ...target,
         ...source,
         materials: materials as ClientMaterials["materials"],
+    };
+}
+
+/**
+ * Merges two skin packs. Every skin is kept, except that a skin with the same `localization_name` in both is replaced
+ * by `source`'s. Other fields from `source` win.
+ */
+export function mergeSkins(target: Skins, source: Skins): Skins {
+    const overridden = new Set((source.skins ?? []).map((skin) => skin.localization_name).filter((name) => name !== undefined));
+
+    return {
+        ...target,
+        ...source,
+        skins: [...(target.skins ?? []).filter((skin) => !overridden.has(skin.localization_name)), ...(source.skins ?? [])],
     };
 }

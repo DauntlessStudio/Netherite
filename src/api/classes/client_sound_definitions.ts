@@ -6,8 +6,8 @@ type SoundDefinitionsLoose = Partial<ClientSoundDefinitions>;
 
 /**
  * Sound definitions, merged into `RP/sounds/sound_definitions.json` together with the project's and modules'
- * `sounds/sound_definitions.json` files. The project's own file wins on conflicts. A sound defined in more than one
- * source gets the `sounds` entries of all of them.
+ * `sounds/sound_definitions.json` files. The project's own file wins on conflicts, and its `sounds` list
+ * replaces the one from a module or mod file.
  *
  * @example
  * ```ts

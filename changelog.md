@@ -1,4 +1,12 @@
 # Changelog
+## [1.3.2]
+- Fixed lang entries from `*.mod.ts` files overriding the same entries in the project's `.lang` files. Entries in `.lang` files now always win.
+- Fixed `.lang` output containing the same key twice when one source used a keyword (`item.$NAMESPACE:sword`) and another the resolved value (`item.my_ns:sword`).
+- Fixed `.lang` values being cut off at a second `=`, such as in a URL.
+- Lists in merged files (`sounds.json`, `sound_definitions.json`, `blocks.json`, `terrain_texture.json` and `item_texture.json`) are now replaced by the source with priority instead of joined. Joining produced invalid values, such as a `pitch` range with four numbers. This also applies to the `sounds` of a sound definition: to add variations to a module's sound, list all of them in the project's definition.
+- A skin in `skins.json` with the same `localization_name` as a module's skin now replaces it instead of being listed twice.
+- The project's `*.mod.ts` files now always win over a module's `*.mod.ts` files in merged files. Previously it depended on the order the directories were read in.
+- In `netherite build --watch`, a module file created after the build started no longer overrides the project's entries in merged files, and lines removed from a `.lang` file are now removed from the output.
 ## [1.3.1]
 - `@minecraft/math`, `@minecraft/vanilla-data` and `@minecraft/gameplay-utilities` are bundled into `main.js` again. 1.3.0 left them as imports that the game can't resolve. Only native script modules such as `@minecraft/server` stay as imports.
 - `@minecraft/gameplay-utilities` in `deno.json` is no longer added to the behavior pack manifest as a dependency.

@@ -1,5 +1,5 @@
 import * as path from "@std/path";
-import { deepMerge, JSONCParse, keywordReplacer, type KeywordContext, Logger, mergeCraftingItemCatalogs, mergeMaterials, removeIfExists, writeTextToDist } from "../../utils/index.ts";
+import { bySourcePriority, deepMergeReplace, JSONCParse, keywordReplacer, type KeywordContext, Logger, mergeCraftingItemCatalogs, mergeMaterials, mergeSkins, removeIfExists, writeTextToDist } from "../../utils/index.ts";
 import { Config } from "../index.ts";
 import type { ProjectOptions } from "../project.ts";
 import type { ClientItemTexture, ClientTerrainTexture, ClientSounds, ClientSoundDefinitions, ClientBlocks, Skins, ClientMaterials, ServerCraftingItemCatalog } from "../../../api/api.ts";
@@ -57,9 +57,9 @@ export class CompositeJSON<T extends object> {
     /**
      * @param fileGlob Source files that feed this composite.
      * @param outPath The output path, starting with `RP`, `BP` or `SKINS`.
-     * @param merge How two inputs combine. Defaults to a deep merge, which concatenates arrays.
+     * @param merge How two inputs combine. Defaults to a deep merge in which the later input's arrays replace the earlier ones.
      */
-    constructor(fileGlob: string, outPath: string, merge: CompositeMerge<T> = deepMerge) {
+    constructor(fileGlob: string, outPath: string, merge: CompositeMerge<T> = deepMergeReplace) {
         this.fileGlob = fileGlob;
         this.outPath = outPath;
         this.merge = merge;
@@ -123,12 +123,9 @@ export class CompositeJSON<T extends object> {
             return;
         }
 
-        // Generated data merges first so files override it, whatever order the entries were added in.
-        const entries = this.fileMap.entries().toArray();
-        const ordered = [
-            ...entries.filter(([key]) => key.startsWith("virtual")),
-            ...entries.filter(([key]) => !key.startsWith("virtual")),
-        ];
+        // Generated data merges first so files override it, and modules before the project, whatever order the entries
+        // were added in.
+        const ordered = this.fileMap.entries().toArray().sort(([a], [b]) => bySourcePriority(a, b));
 
         // Keywords are resolved before merging, so `$NAMESPACE_glow` from a module and `my_ns_glow` in the project
         // are recognised as the same key instead of both being written as `my_ns_glow`.
@@ -185,7 +182,7 @@ export const composites = {
     sounds: new CompositeJSON<ClientSounds>("**/sounds.json", "RP/sounds.json"),
     sound_definitions: new CompositeJSON<ClientSoundDefinitions>("**/sounds/sound_definitions.json", "RP/sounds/sound_definitions.json"),
     blocks: new CompositeJSON<ClientBlocks>("**/blocks.json", "RP/blocks.json"),
-    skins: new CompositeJSON<Skins>("**/skins.json", "SKINS/skins.json"),
+    skins: new CompositeJSON<Skins>("**/skins.json", "SKINS/skins.json", mergeSkins),
     entity_material: new CompositeJSON<ClientMaterials>("**/materials/entity.material", "RP/materials/entity.material", mergeMaterials),
     crafting_item_catalog: new CompositeJSON<ServerCraftingItemCatalog>("**/item_catalog/crafting_item_catalog.json", "BP/item_catalog/crafting_item_catalog.json", mergeCraftingItemCatalogs),
 }

@@ -1,5 +1,5 @@
 import { assertEquals } from "@std/assert";
-import { mergeCraftingItemCatalogs, mergeMaterials } from "../../src/core/utils/composite_merge.ts";
+import { mergeCraftingItemCatalogs, mergeMaterials, mergeSkins } from "../../src/core/utils/composite_merge.ts";
 import type { ServerCraftingItemCatalog } from "../../src/api/types/index.ts";
 
 function catalog(categories: ServerCraftingItemCatalog["minecraft:crafting_items_catalog"]["categories"], format_version = "1.21.60"): ServerCraftingItemCatalog {
@@ -81,5 +81,20 @@ Deno.test("mergeMaterials matches materials by name, ignoring the :parent suffix
         version: "1.0.0",
         glow: { "+defines": ["ALPHA_TEST"] },
         "other:entity_alphatest": { "+states": ["Blending"] },
+    });
+});
+
+Deno.test("mergeSkins keeps every skin and replaces one defined twice", () => {
+    const skin = (localization_name: string, texture: string) => ({ localization_name, texture, geometry: "geometry.humanoid.custom", type: "free" as const });
+
+    const merged = mergeSkins(
+        { serialize_name: "module", localization_name: "module", skins: [skin("shared", "module.png"), skin("module_only", "m.png")] },
+        { serialize_name: "project", localization_name: "project", skins: [skin("shared", "project.png")] },
+    );
+
+    assertEquals(merged, {
+        serialize_name: "project",
+        localization_name: "project",
+        skins: [skin("module_only", "m.png"), skin("shared", "project.png")],
     });
 });
