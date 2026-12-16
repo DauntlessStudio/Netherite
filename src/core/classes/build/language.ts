@@ -1,7 +1,7 @@
 import * as path from "@std/path";
 import { writeTextToDist } from "../../utils/fileIO.ts";
 import { Config } from "../config.ts";
-import { formatText, isSafeLangName, Logger, sendToDist } from "../../utils/index.ts";
+import { bySourcePriority, formatText, isSafeLangName, keywordReplacer, Logger, sendToDist } from "../../utils/index.ts";
 import type { ClientLanguage, LangType } from "../../../api/types/index.ts";
 
 
@@ -106,6 +106,9 @@ export class Language {
 
         if (!filePath.endsWith(".lang")) return;
 
+        // Start over, so entries removed from the file while watching don't keep overriding other sources.
+        this.langData.set(filePath, new Map());
+
         const langKey = path.basename(filePath).replace(".lang", "") as LangType;
 
         const fileContent = Deno.readTextFileSync(filePath);
@@ -118,8 +121,10 @@ export class Language {
         if (lines.length === 0) return;
 
         for (const line of lines) {
-            const [key, value] = line.split("=");
-            this.addLangEntry(filePath, langKey, key, value);
+            // Only the first "=" separates the key, the value may contain more.
+            const separator = line.indexOf("=");
+            if (separator === -1) continue;
+            this.addLangEntry(filePath, langKey, line.slice(0, separator), line.slice(separator + 1));
         }
     }
 
@@ -146,8 +151,8 @@ export class Language {
         if (Config.Options.type !== "skin-pack") {
             const outData = new Map<LangType, LangEntries>();
 
-            // Iterate through all files, starting with virtual files so any physical files with duplicate keys will overwrite them
-            for (const dataKey of this.langData.keys().toArray().sort((a, b) => Number(a.startsWith("virtual")) - Number(b.startsWith("virtual")))) {
+            // Sources with the highest priority come last, so their entries overwrite duplicates
+            for (const dataKey of this.langData.keys().toArray().sort(bySourcePriority)) {
                 const entry = this.langData.get(dataKey)!;
 
                 // Add key value pairs for each language into outData, replacing "all" with all referenced languages.
@@ -155,7 +160,8 @@ export class Language {
                     const languages = langKey === "all" ? this.languageList : new Set<LangType>([langKey]);
                     languages.forEach(language => {
                         const outEntries = outData.get(language) ?? new Map();
-                        entries.forEach((value, key) => outEntries.set(key, value));
+                        // Keywords are resolved before merging, so `$NAMESPACE:a` and `my_ns:a` are the same key.
+                        entries.forEach((value, key) => outEntries.set(keywordReplacer(key, Config.Options, {beta: Config.Beta}), value));
                         outData.set(language, outEntries);
                     });
                 });

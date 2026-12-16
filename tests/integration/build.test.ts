@@ -80,6 +80,18 @@ Deno.test({
                 assertExists(Deno.statSync(path.join(rp, "texts", "languages.json")));
             });
 
+            await t.step("project lang entries win over mod files and no key is written twice", () => {
+                const lines = Deno.readTextFileSync(path.join(rp, "texts", "en_US.lang")).split("\n");
+                assertEquals(lines.filter((line) => line.startsWith("pack.description=")), ["pack.description=Netherite test fixture"]);
+                assertEquals(lines.filter((line) => line.startsWith("item.test_fixture:static_item=")), ["item.test_fixture:static_item=Static Item"]);
+                assert(lines.includes("item.test_fixture:mod_item=Mod Item"), lines.join("\n"));
+            });
+
+            await t.step("a project list replaces the mod file's", () => {
+                const sounds = readJson(path.join(rp, "sounds", "sound_definitions.json")).sound_definitions;
+                assertEquals(sounds["test_fixture.shared"], { category: "ui", sounds: ["sounds/from_project"] });
+            });
+
             await t.step("manifests are generated and linked", () => {
                 const bpManifest = readJson(path.join(bp, "manifest.json"));
                 const rpManifest = readJson(path.join(rp, "manifest.json"));

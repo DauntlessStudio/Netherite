@@ -135,3 +135,53 @@ Deno.test("CompositeJSON keeps project files over mod data added later", async (
         assertEquals(readOutput(composite).texture_data, { shared: { textures: "textures/from_file" } });
     });
 });
+
+
+type Sounds = { format_version: number[]; sounds: Record<string, { pitch?: number[]; volume?: number }> };
+
+/** Writes a composite source under the cwd and returns its directory. */
+function writeSource(dir: string, name: string, contents: object): string {
+    const target = path.join(Deno.cwd(), dir);
+    Deno.mkdirSync(target, { recursive: true });
+    Deno.writeTextFileSync(path.join(target, name), JSON.stringify(contents));
+    return target;
+}
+
+Deno.test("CompositeJSON replaces lists instead of concatenating them", async () => {
+    useTestOptions();
+
+    await withTempCwd(() => {
+        const composite = new CompositeJSON<Sounds>("**/test_sounds.json", "RP/test_sounds.json");
+        composite.replaceData("a.mod.ts", [{ format_version: [1, 1, 0], sounds: { "$NAMESPACE.a": { pitch: [0.5, 1], volume: 1 } } }]);
+        composite.ingestDir(writeSource("src/resource_pack", "test_sounds.json", { format_version: [1, 1, 0], sounds: { "test_proj.a": { pitch: [0.8, 1.2] } } }));
+        composite.build();
+
+        assertEquals(JSON.parse(Deno.readTextFileSync(composite.OutPath)), {
+            format_version: [1, 1, 0],
+            sounds: { "test_proj.a": { pitch: [0.8, 1.2], volume: 1 } },
+        });
+    });
+});
+
+Deno.test("CompositeJSON orders sources by priority, whatever order they were added in", async () => {
+    useTestOptions();
+
+    await withTempCwd(() => {
+        const entries = (from: string, ...keys: string[]): Texture => ({ texture_data: Object.fromEntries(keys.map((key) => [key, { textures: from }])) });
+        const composite = new CompositeJSON<Texture>("**/textures/test_texture.json", "RP/textures/test_texture.json");
+
+        // Highest priority first, the reverse of the merge order
+        composite.ingestDir(writeSource("src/resource_pack/textures", "test_texture.json", entries("project", "a")));
+        composite.ingestDir(writeSource("src/modules/blocky/RP/textures", "test_texture.json", entries("module", "a", "b")));
+        composite.replaceData(path.join(Deno.cwd(), "src/behavior_pack/a.mod.ts"), [entries("project mod", "a", "b", "c")]);
+        composite.replaceData(path.join(Deno.cwd(), "src/modules/blocky/a.mod.ts"), [entries("module mod", "a", "b", "c", "d")]);
+        composite.build();
+
+        assertEquals(readOutput(composite).texture_data, {
+            a: { textures: "project" },
+            b: { textures: "module" },
+            c: { textures: "project mod" },
+            d: { textures: "module mod" },
+        });
+    });
+});
