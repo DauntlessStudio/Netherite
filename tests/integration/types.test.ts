@@ -51,6 +51,8 @@ const expected = {
         "recipes/types/shapeless.json",
         "recipes/types/smithing_transform.json",
         "recipes/types/smithing_trim.json",
+        "spawn_rules/types/full_spawn_rules.json",
+        "spawn_rules/types/loose_spawn_rules.json",
         "trading/test/types/types/full_trades.json",
     ],
     rp: [
@@ -120,6 +122,17 @@ Deno.test({
                 assert(entity.includes('"default": 1.0'), "float property default should be written as 1.0");
                 const json = JSONCParse(entity);
                 assertEquals(json["minecraft:entity"].description.properties["test_types:size"].range, [0.5, 2.0]);
+            });
+
+            await t.step("spawn rules get defaults and modify() appends conditions", () => {
+                const file = path.join(dir, "dist", "Content", "behavior_packs", "types_bp", "spawn_rules", "types", "loose_spawn_rules.json");
+                assertEquals(JSONCParse(Deno.readTextFileSync(file)), {
+                    format_version: "1.8.0",
+                    "minecraft:spawn_rules": {
+                        description: { identifier: "test_types:loose_spawn_rules", population_control: "animal" },
+                        conditions: [{ "minecraft:spawns_on_surface": {} }, { "minecraft:spawns_underground": {} }],
+                    },
+                });
             });
         } finally {
             Deno.removeSync(dir, { recursive: true });

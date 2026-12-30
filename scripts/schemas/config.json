@@ -47,6 +47,7 @@
 		{ "schema": "behavior/entities/entities.json", "name": "ServerEntity", "out": "server_entity.ts" },
 		{ "schema": "behavior/loot_tables/loot_tables.json", "name": "LootTable", "out": "loot_table.ts" },
 		{ "schema": "behavior/trading/trading.json", "name": "TradeTable", "out": "trade_table.ts" },
+		{ "schema": "behavior/spawn_rules/spawn_rules.json", "name": "SpawnRules", "out": "spawn_rules.ts" },
 		{ "schema": "resource/particles/particles.json", "name": "Particle", "out": "particle.ts" },
 		{ "schema": "resource/materials/materials.json", "name": "Materials", "out": "materials.ts" },
 		{ "schema": "resource/entity/entity.json", "name": "ClientEntity", "out": "client_entity.ts" },

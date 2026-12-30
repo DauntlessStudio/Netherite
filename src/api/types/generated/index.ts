@@ -13,6 +13,7 @@ export type * as ServerBlock from "./server_block.ts";
 export type * as ServerEntity from "./server_entity.ts";
 export type * as LootTable from "./loot_table.ts";
 export type * as TradeTable from "./trade_table.ts";
+export type * as SpawnRules from "./spawn_rules.ts";
 export type * as Particle from "./particle.ts";
 export type * as Materials from "./materials.ts";
 export type * as ClientEntity from "./client_entity.ts";

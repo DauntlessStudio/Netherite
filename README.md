@@ -352,6 +352,26 @@ for (let index = 0; index < 1000; index++) {
 
 And after running `netherite build`, just like that you've got an entity with 1000 variants!
 
+Other files for the same entity can be written next to it, such as spawn rules that make it spawn naturally in plains biomes:
+
+```ts
+new netherite.MinecraftServerSpawnRules({
+    "minecraft:spawn_rules": {
+        description: {
+            identifier: "$NAMESPACE:blocky",
+            population_control: "animal"
+        },
+        conditions: [
+            {
+                "minecraft:spawns_on_surface": {},
+                "minecraft:weight": { default: 10 },
+                "minecraft:biome_filter": { test: "has_biome_tag", value: "plains" }
+            }
+        ]
+    }
+});
+```
+
 ## Continuous Integration
 Netherite can check a project in GitHub Actions. `netherite ci` adds the workflows to your project:
 

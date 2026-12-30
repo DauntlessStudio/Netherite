@@ -13,6 +13,7 @@ export * from "./server_recipe.ts";
 export * from "./server_loot_item_functions.ts";
 export * from "./server_loot_table.ts";
 export * from "./server_trade_table.ts";
+export * from "./server_spawn_rules.ts";
 export * from "./client_attachable.ts";
 export * from "./client_animation_controller.ts";
 export * from "./client_animation.ts";
