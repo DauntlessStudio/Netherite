@@ -1,5 +1,6 @@
 # Changelog
 ## [1.4.0]
+- Fixed side effect in `MinecraftClientEntity` validation that could add empty objects.
 - Added the `$DEVELOPMENT` keyword, `true` in development builds (`netherite build`, `netherite test`) and `false` in production builds (`netherite export`, `netherite validate`). In scripts it is resolved while bundling, so production builds leave out code inside `if ($DEVELOPMENT)`. For development-only content, check `Context.options.environment` in a `*.mod.ts` file.
 - Production builds now always remove code behind a false `$BETA` or `$DEVELOPMENT`, including `netherite export --no-obfuscate`, which previously kept it in `main.js` as dead code.
 - Added the `uuids` option to `netherite.config.ts`, which sets fixed manifest UUIDs per category (such as `behavior` and `resource`), so a project converted to Netherite keeps the UUIDs it was released with. Categories left out are still derived from `uuid`. An unknown category or an invalid UUID fails the build with an error.

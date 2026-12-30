@@ -72,10 +72,6 @@ export class MinecraftClientEntity extends MinecraftWriteable<ClientEntityLoose,
             "minecraft:client_entity": {
                 description: {
                     identifier: "",
-                    materials: {},
-                    geometry: {},
-                    textures: {},
-                    render_controllers: []
                 },
             }
         }
