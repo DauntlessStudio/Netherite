@@ -1,5 +1,5 @@
 import type { WriteableResponse, ModuleResponse } from "../../core/core.ts";
-import type { ServerRecipe, ServerRecipeBrewingMix, ServerRecipeFurnace, ServerRecipeShaped, ServerRecipeShapeless } from "../types/index.ts";
+import type { ServerRecipe, ServerRecipeDescription } from "../types/index.ts";
 import { MinecraftWriteable } from "./minecraft_writeable.ts";
 
 const RecipeTypes = [
@@ -7,7 +7,10 @@ const RecipeTypes = [
     "minecraft:recipe_shapeless",
     "minecraft:recipe_furnace",
     "minecraft:recipe_brewing_mix",
-];
+    "minecraft:recipe_brewing_container",
+    "minecraft:recipe_smithing_transform",
+    "minecraft:recipe_smithing_trim",
+] as const;
 
 /**
  * A class for creating and working with Server Recipes.
@@ -18,11 +21,14 @@ export class MinecraftServerRecipe extends MinecraftWriteable<Partial<ServerReci
     }
     
     public get Identifier() : string {
-        return (this.minecraftObj as ServerRecipeShaped)["minecraft:recipe_shaped"]?.description?.identifier
-        ?? (this.minecraftObj as ServerRecipeShapeless)["minecraft:recipe_shapeless"]?.description?.identifier
-        ?? (this.minecraftObj as ServerRecipeFurnace)["minecraft:recipe_furnace"]?.description?.identifier
-        ?? (this.minecraftObj as ServerRecipeBrewingMix)["minecraft:recipe_brewing_mix"]?.description?.identifier
-        ?? "$NAMESPACE:SHORTNAME";
+        const recipe = this.minecraftObj as Partial<Record<typeof RecipeTypes[number], { description?: ServerRecipeDescription }>>;
+
+        for (const type of RecipeTypes) {
+            const identifier = recipe[type]?.description?.identifier;
+            if (identifier) return identifier;
+        }
+
+        return "$NAMESPACE:SHORTNAME";
     }
 
     constructor(obj: Partial<ServerRecipe>, protected readonly subpath: string = "") {

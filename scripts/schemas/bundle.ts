@@ -19,6 +19,19 @@ const VALIDATION_ONLY_KEYWORDS = new Set([
 const PRIMITIVE_TYPES = new Set(["string", "number", "integer", "boolean"]);
 
 /**
+ * A fix to a source schema file, applied when the file is loaded: `merge` is deep-merged into the node at `pointer`
+ * (objects are merged, anything else is replaced). Used for properties the community schema is missing until the
+ * fix lands upstream.
+ */
+export interface SchemaPatch {
+    /** The schema file, relative to the source root, such as `behavior/entities/format/events.json`. */
+    file: string;
+    /** A JSON pointer into that file, such as `/definitions/event_base/properties/queue_command`. */
+    pointer: string;
+    merge: Schema;
+}
+
+/**
  * Turns a schema spread over many files with relative `$ref`s into one self-contained schema for
  * json-schema-to-typescript. Each referenced file or definition is placed in `definitions` exactly once, so a
  * shared schema such as `molang/number.json` produces one TypeScript type instead of one per use.
@@ -34,7 +47,11 @@ export class SchemaBundler {
     private readonly usedNames = new Set<string>();
     private readonly definitions: Record<string, Schema> = {};
 
-    constructor(private readonly sourceRoot: string, private readonly overrides: Record<string, string>) {}
+    constructor(
+        private readonly sourceRoot: string,
+        private readonly overrides: Record<string, string>,
+        private readonly patches: SchemaPatch[] = [],
+    ) {}
 
     public bundle(schemaPath: string, rootName: string): Schema {
         const file = path.resolve(this.sourceRoot, schemaPath);
@@ -53,6 +70,12 @@ export class SchemaBundler {
                 schema = parseJsonc(Deno.readTextFileSync(file));
             } catch (error) {
                 throw new Error(`Failed to parse ${this.relative(file)}: ${error}`);
+            }
+            for (const patch of this.patches.filter((patch) => patch.file === this.relative(file))) {
+                const id = `patch ${patch.file}#${patch.pointer}`;
+                const node = resolvePointer(schema, patch.pointer, id);
+                if (!isPlainObject(node)) throw new Error(`Could not apply ${id}: the target is not an object`);
+                mergeInto(node, patch.merge);
             }
             this.files.set(file, schema);
         }
@@ -173,6 +196,21 @@ function dropAnnotationOnlyItems(node: Schema): void {
     if (!items || typeof items !== "object" || Array.isArray(items)) return;
     if (!Array.isArray(node.oneOf) && !Array.isArray(node.anyOf)) return;
     if (Object.keys(items).every((key) => VALIDATION_ONLY_KEYWORDS.has(key))) delete node.items;
+}
+
+function isPlainObject(value: unknown): value is Record<string, Schema> {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Deep-merges `source` into `target`: nested objects are merged, anything else is replaced. */
+function mergeInto(target: Record<string, Schema>, source: Record<string, Schema>): void {
+    for (const [key, value] of Object.entries(source)) {
+        if (isPlainObject(value) && isPlainObject(target[key])) {
+            mergeInto(target[key], value);
+        } else {
+            target[key] = structuredClone(value);
+        }
+    }
 }
 
 function resolvePointer(schema: Schema, pointer: string, id: string): Schema {

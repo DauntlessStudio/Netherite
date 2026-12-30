@@ -152,6 +152,39 @@ Deno.test({
     },
 });
 
+Deno.test({
+    name: "build: production builds leave out source maps and development-only code",
+    sanitizeOps: false,
+    sanitizeResources: false,
+    fn: async (t) => {
+        const dir = prepareFixture("addon");
+        const bp = path.join(dir, "dist", "Content", "behavior_packs", "fixture_bp");
+        const mainJs = () => Deno.readTextFileSync(path.join(bp, "scripts", "main.js"));
+
+        try {
+            await t.step("development builds keep source maps, $DEVELOPMENT code and development mod output", async () => {
+                await buildFixture(dir);
+
+                assertExists(Deno.statSync(path.join(bp, "items", "dev_mod_item.json")));
+                assert(mainJs().includes("sourceMappingURL"), "development main.js should have an inline source map");
+                assert(mainJs().includes("DEVELOPMENT_ONLY_MARKER"));
+            });
+
+            await t.step("production builds leave out source maps, $DEVELOPMENT code and development mod output", async () => {
+                await buildFixture(dir, ["--production"]);
+
+                assertEquals(doesPathExist(path.join(bp, "items", "dev_mod_item.json")), false);
+                assertExists(Deno.statSync(path.join(bp, "items", "static_item.json")));
+                assertEquals(mainJs().includes("sourceMappingURL"), false);
+                assertEquals(mainJs().includes("DEVELOPMENT_ONLY_MARKER"), false);
+                assert(mainJs().includes("Loaded fixture"));
+            });
+        } finally {
+            await Deno.remove(dir, { recursive: true });
+        }
+    },
+});
+
 const BETA_IMPORTS = {
     "@minecraft/server-gametest": "npm:@minecraft/server-gametest@1.0.0-beta.1.21.90-stable",
     "@minecraft/math": "npm:@minecraft/math@^2.2.0",

@@ -3,6 +3,7 @@ import { TemplateFile } from "../../templates/index.ts";
 import { emptyDirectorySync } from "../utils/index.ts";
 import { Config, Script, Manifest, Language, Static, Module, World, ModuleManager, CompositeJSON } from "./index.ts";
 import { Logger } from "../utils/logger.ts";
+import type { UUIDCategory } from "../utils/uuid.ts";
 
 // TODO: Possibly remove skin-pack as an option and instead build a skin pack with the world or add-on
 // TODO: Generate level.dat and world_icon.jpeg for world projects
@@ -65,6 +66,12 @@ interface ProjectOptionsBase {
     namespace: string;
     format_version: string;
     uuid: string;
+    /**
+     * Fixed manifest UUIDs, for projects converted to Netherite that must keep the UUIDs they were released with.
+     * Categories left out are derived from `uuid` as usual.
+     * @example { behavior: "8c3f1d2e-6b4a-4f7e-9d21-3a5b6c7d8e9f", resource: "1f2e3d4c-5b6a-4789-8abc-def012345678" }
+     */
+    uuids?: Partial<Record<UUIDCategory, string>>;
     version: `${number}.${number}.${number}`;
     vibrant_visuals?: boolean;
     /** Options for `netherite validate`. */

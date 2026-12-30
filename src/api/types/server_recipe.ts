@@ -26,6 +26,23 @@ export type ServerRecipeSmithingTransformData = Generated.SmithingTransformRecip
     template?: ServerRecipeItem;
 };
 
+/**
+ * The body of a `minecraft:recipe_smithing_trim` recipe, which applies an armor trim. Typed by hand, because the schema
+ * has no smithing trim recipe.
+ */
+export interface ServerRecipeSmithingTrimData {
+    description: ServerRecipeDescription;
+    /** The blocks that can use this recipe, such as `smithing_table`. */
+    tags?: Generated.Tags;
+    unlock?: ServerRecipeUnlock;
+    /** The smithing template item, usually `{ tag: "minecraft:trim_templates" }`. */
+    template?: ServerRecipeItem;
+    /** The item to trim, usually `{ tag: "minecraft:trimmable_armors" }`. */
+    base?: ServerRecipeItem;
+    /** The trim material, usually `{ tag: "minecraft:trim_materials" }`. */
+    addition?: ServerRecipeItem;
+}
+
 /** A shaped crafting recipe file. */
 export interface ServerRecipeShaped {
     format_version: string;
@@ -57,8 +74,21 @@ export interface ServerRecipeSmithingTransform {
     "minecraft:recipe_smithing_transform": ServerRecipeSmithingTransformData;
 }
 
+/** A smithing table recipe file that applies an armor trim. */
+export interface ServerRecipeSmithingTrim {
+    format_version: string;
+    "minecraft:recipe_smithing_trim": ServerRecipeSmithingTrimData;
+}
+
 /**
  * A recipe file (`BP/recipes/*.json`) of one of the types `MinecraftServerRecipe` writes.
  * Generated from the community Bedrock schemas, see `src/api/types/generated/recipe.ts`.
  */
-export type ServerRecipe = ServerRecipeShaped | ServerRecipeShapeless | ServerRecipeFurnace | ServerRecipeBrewingMix;
+export type ServerRecipe =
+    | ServerRecipeShaped
+    | ServerRecipeShapeless
+    | ServerRecipeFurnace
+    | ServerRecipeBrewingMix
+    | ServerRecipeBrewingContainer
+    | ServerRecipeSmithingTransform
+    | ServerRecipeSmithingTrim;

@@ -11893,6 +11893,7 @@ export interface EventBase {
 		 * The command to execute.
 		 */
 		command?: string | string[];
+		target?: Subject;
 	};
 	play_sound?: PlaySound;
 	emit_particle?: EmitParticle;
@@ -11936,6 +11937,7 @@ export interface WeightedEventBase {
 		 * The command to execute.
 		 */
 		command?: string | string[];
+		target?: Subject;
 	};
 	/**
 	 * The weight on how likely this section is to trigger.

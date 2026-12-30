@@ -81,6 +81,7 @@ new netherite.MinecraftServerEntity({
             "$NAMESPACE:despawn": { add: { component_groups: ["despawn"] }, remove: { component_groups: ["angry"] } },
             "$NAMESPACE:chain": { trigger: "$NAMESPACE:despawn" },
             "$NAMESPACE:command": { queue_command: { command: ["say hello", "say again"] } },
+            "$NAMESPACE:targeted_command": { queue_command: { command: "say hello", target: "other" } },
             "$NAMESPACE:forget": { reset_target: {} },
         },
     },

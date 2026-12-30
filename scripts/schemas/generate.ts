@@ -11,7 +11,7 @@ import * as path from "@std/path";
 import { parseArgs } from "@std/cli/parse-args";
 import { UntarStream } from "@std/tar/untar-stream";
 import { compile } from "json-schema-to-typescript";
-import { SchemaBundler } from "./bundle.ts";
+import { SchemaBundler, type SchemaPatch } from "./bundle.ts";
 
 interface Target {
     schema: string;
@@ -23,6 +23,8 @@ interface GeneratorConfig {
     repository: string;
     ref: string;
     overrides: Record<string, string>;
+    /** Entries are patches; strings (`$comment`) are skipped. */
+    patches?: (SchemaPatch | string)[];
     targets: Target[];
 }
 
@@ -46,7 +48,7 @@ const sourceRoot = await fetchSource(config.repository, config.ref);
 const outputs = new Map<string, string>();
 
 for (const target of config.targets) {
-    const bundler = new SchemaBundler(sourceRoot, overridesWithoutComments(config.overrides));
+    const bundler = new SchemaBundler(sourceRoot, overridesWithoutComments(config.overrides), patchesWithoutComments(config.patches));
     const schema = bundler.bundle(target.schema, target.name);
 
     const ts = await compile(schema, target.name, {
@@ -96,6 +98,10 @@ if (args.check) {
 
 function overridesWithoutComments(overrides: Record<string, string>): Record<string, string> {
     return Object.fromEntries(Object.entries(overrides).filter(([key]) => !key.startsWith("$")));
+}
+
+function patchesWithoutComments(patches: GeneratorConfig["patches"] = []): SchemaPatch[] {
+    return patches.filter((patch): patch is SchemaPatch => typeof patch === "object");
 }
 
 function banner(config: GeneratorConfig, target: Target): string {

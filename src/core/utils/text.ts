@@ -29,6 +29,7 @@ export function keywordReplacer(content: string, options: ProjectOptions, contex
 
     const modifiedContent = content
     .replace(/\$BETA/g, String(context.beta ?? false))
+    .replace(/\$DEVELOPMENT/g, String(options.environment === "development"))
     .replace(/\$FORMATVERSION/g, options.format_version)
     .replace(/\$ENVIRONMENT/g, options.environment)
     .replace(/\$NAMESPACE/g, options.namespace)

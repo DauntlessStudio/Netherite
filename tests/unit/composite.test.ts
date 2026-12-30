@@ -172,15 +172,15 @@ Deno.test("CompositeJSON orders sources by priority, whatever order they were ad
 
         // Highest priority first, the reverse of the merge order
         composite.ingestDir(writeSource("src/resource_pack/textures", "test_texture.json", entries("project", "a")));
-        composite.ingestDir(writeSource("src/modules/blocky/RP/textures", "test_texture.json", entries("module", "a", "b")));
-        composite.replaceData(path.join(Deno.cwd(), "src/behavior_pack/a.mod.ts"), [entries("project mod", "a", "b", "c")]);
+        composite.replaceData(path.join(Deno.cwd(), "src/behavior_pack/a.mod.ts"), [entries("project mod", "a", "b")]);
+        composite.ingestDir(writeSource("src/modules/blocky/RP/textures", "test_texture.json", entries("module", "a", "b", "c")));
         composite.replaceData(path.join(Deno.cwd(), "src/modules/blocky/a.mod.ts"), [entries("module mod", "a", "b", "c", "d")]);
         composite.build();
 
         assertEquals(readOutput(composite).texture_data, {
             a: { textures: "project" },
-            b: { textures: "module" },
-            c: { textures: "project mod" },
+            b: { textures: "project mod" },
+            c: { textures: "module" },
             d: { textures: "module mod" },
         });
     });

@@ -1,4 +1,12 @@
 # Changelog
+## [1.4.0]
+- Added the `$DEVELOPMENT` keyword, `true` in development builds (`netherite build`, `netherite test`) and `false` in production builds (`netherite export`, `netherite validate`). In scripts it is resolved while bundling, so production builds leave out code inside `if ($DEVELOPMENT)`. For development-only content, check `Context.options.environment` in a `*.mod.ts` file.
+- Production builds now always remove code behind a false `$BETA` or `$DEVELOPMENT`, including `netherite export --no-obfuscate`, which previously kept it in `main.js` as dead code.
+- Added the `uuids` option to `netherite.config.ts`, which sets fixed manifest UUIDs per category (such as `behavior` and `resource`), so a project converted to Netherite keeps the UUIDs it was released with. Categories left out are still derived from `uuid`. An unknown category or an invalid UUID fails the build with an error.
+- `netherite export` (and `netherite validate`) no longer includes the inline source map in `main.js`, which carried the project's TypeScript sources. `netherite build` keeps it for debugging.
+- Added `target` to the `queue_command` entity event response, which picks the entity in the event's context that runs the command (such as `other`).
+- `MinecraftServerRecipe` now writes smithing table recipes (`minecraft:recipe_smithing_transform` and `minecraft:recipe_smithing_trim`) and brewing container recipes (`minecraft:recipe_brewing_container`), named after their identifier like the other recipes. Added the `ServerRecipeSmithingTrim` and `ServerRecipeSmithingTrimData` types, and `ServerRecipe` now includes the smithing and brewing container recipe types.
+- Fixed a module's files overriding the project's `*.mod.ts` output in `.lang` files and merged files (such as `sounds.json`, `blocks.json`, the texture lists and `entity.material`), a regression in 1.3.2. Anything in the project now overrides a module. From lowest to highest priority: module `*.mod.ts` files, module files, project `*.mod.ts` files, project files.
 ## [1.3.2]
 - Fixed lang entries from `*.mod.ts` files overriding the same entries in the project's `.lang` files. Entries in `.lang` files now always win.
 - Fixed `.lang` output containing the same key twice when one source used a keyword (`item.$NAMESPACE:sword`) and another the resolved value (`item.my_ns:sword`).

@@ -74,10 +74,19 @@ languageTest("Language keeps project files over module files added later", () =>
     writeLang(MODULE_TEXTS, "item.a=Module\nitem.b=Module");
     ingest(PROJECT_TEXTS);
     ingest(MODULE_TEXTS);
-    Language.ingestLangData({ "item.b": "Mod" }, modFile("a.mod.ts"), "all");
     Language.build();
 
     assertEquals(readLines(), ["item.a=Project", "item.b=Module"]);
+});
+
+languageTest("Language lets project mod files override module files", () => {
+    writeLang(MODULE_TEXTS, "item.a=Module\nitem.b=Module");
+    Language.ingestLangData({ "item.a": "Module mod", "item.c": "Module mod" }, modFile("modules/blocky/a.mod.ts"), "all");
+    Language.ingestLangData({ "item.a": "Project mod" }, modFile("a.mod.ts"), "all");
+    ingest(MODULE_TEXTS);
+    Language.build();
+
+    assertEquals(readLines(), ["item.a=Project mod", "item.b=Module", "item.c=Module mod"]);
 });
 
 languageTest("Language uses the mod file's entry once the project's line is removed while watching", () => {

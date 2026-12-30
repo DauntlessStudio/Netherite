@@ -117,6 +117,7 @@ This is because one element of the file processing involves keyword replacement,
 - `$NAME`: The display name of your project.
 - `$PATH`: The namespace formatted as `<team_name>/<project_id>`. Can be used as a directory name and dynamically converts to the expanded path when building.
 - `$BETA`: `true` in beta builds (`netherite build --beta`, `netherite export --beta` and `netherite test`) and `false` otherwise. In scripts it is resolved while bundling, so code inside `if ($BETA) { ... }` is left out of other builds entirely. Declare it in TypeScript with `declare const $BETA: boolean;`.
+- `$DEVELOPMENT`: `true` in development builds (`netherite build`, `netherite test`) and `false` in production builds (`netherite export`, `netherite validate`). Like `$BETA`, it is resolved while bundling scripts, and production builds leave code inside `if ($DEVELOPMENT) { ... }` out of `main.js`. Declare it in TypeScript with `declare const $DEVELOPMENT: boolean;`.
 
 These values are assigned in our project's config file, `netherite.config.ts`, ours should look like this (Your project will have a different `uuid` and may have a newer `format_version`):
 ```ts
@@ -147,18 +148,47 @@ After the build finishes, you should be able to see your new creation both in th
 
 ### Special Files
 Most files are just processed and sent directly to the output, but some have special rules. Some of these will be explained in more detail later, but these are the special files:
-- `manifest.json`: All of your project's manifest files are automatically generated when you build. If you change your config's uuid, then all your manifest uuids will change as well. The behavior pack manifest lists every `@minecraft/*` script module in your `deno.json` imports (for example `@minecraft/server`, `@minecraft/server-ui`, `@minecraft/server-gametest`, `@minecraft/debug-utilities`), with versions sourced from `deno.json`, making sure that the version you're working with in VSCode is always the same version you have in Minecraft. Bundled libraries such as `@minecraft/math` and `@minecraft/vanilla-data` are not listed.
+- `manifest.json`: All of your project's manifest files are automatically generated when you build. If you change your config's uuid, then all your manifest uuids will change as well. A project converted to Netherite can keep the UUIDs it was released with by listing them under `uuids` in `netherite.config.ts`; categories left out (`behavior`, `data`, `script`, `resource`, `resources`, `world`, `world_template`, `skin`, `skin_pack`) are still derived from `uuid`:
+
+  ```ts
+  uuids: {
+      behavior: "8c3f1d2e-6b4a-4f7e-9d21-3a5b6c7d8e9f",
+      resource: "1f2e3d4c-5b6a-4789-8abc-def012345678",
+  },
+  ```
+ The behavior pack manifest lists every `@minecraft/*` script module in your `deno.json` imports (for example `@minecraft/server`, `@minecraft/server-ui`, `@minecraft/server-gametest`, `@minecraft/debug-utilities`), with versions sourced from `deno.json`, making sure that the version you're working with in VSCode is always the same version you have in Minecraft. Bundled libraries such as `@minecraft/math` and `@minecraft/vanilla-data` are not listed.
   - **Beta modules:** a module with a `-beta` version is only listed when you pass `--beta` to `netherite build` or `netherite export`. Without it, Netherite skips it and logs a warning, because a beta dependency stops the pack loading in worlds without the Beta APIs experiment.
   - **Custom manifests:** a `manifest.json` in `src/behavior_pack/` or `src/resource_pack/` replaces the generated one for that pack. You can also write one from a `*.mod.ts` file with `MinecraftServerManifest` / `MinecraftClientManifest`; use `fromDefault()` to start from the generated manifest, and `Context` to read project data such as `Context.uuid("behavior")`. A `src/` file takes priority over a mod file.
 - `languages.json`: Your resource pack's languages list is automatically generated based on the existing `*.lang` files in your project. By default Netherite will create an `en_US.lang` but if you were to add an `en_GB.lang` file for instance, your languages list will automatically update to include both languages.
-- `*.lang`, `sounds.json`, `sound_definitions.json`, `blocks.json`, `terrain_texture.json`, `item_texture.json`, and `materials/entity.material`: These resource files will dynamically merge the input from all your modules and default resource pack together into a single output. Your default resource pack always takes priority, so a duplicate entry in a module or a `*.mod.ts` file is overwritten by your project's entry, including any list in it (such as a sound's `sounds`). A material defined in both is replaced by your project's definition as a whole.
+- `*.lang`, `sounds.json`, `sound_definitions.json`, `blocks.json`, `terrain_texture.json`, `item_texture.json`, and `materials/entity.material`: These resource files will dynamically merge the input from all your modules and default resource pack together into a single output. Your project always takes priority over modules, and files take priority over `*.mod.ts` output, so from lowest to highest priority the order is: a module's `*.mod.ts` files, a module's files, your project's `*.mod.ts` files, your project's files. A duplicate entry is overwritten as a whole by the source with priority, including any list in it (such as a sound's `sounds`). This lets a project replace a module's default entries from its own `*.mod.ts` files without editing the module. A material defined in both is replaced by your project's definition as a whole.
 - `item_catalog/crafting_item_catalog.json`: The behavior pack's crafting item catalog merges the same way. Categories are combined by `category_name`, groups by `group_identifier.name`, and an item listed more than once only appears once. `*.mod.ts` files can add entries with `MinecraftServerCraftingItemCatalog`, materials with `MinecraftClientMaterial`, sounds with `MinecraftClientSounds` and `MinecraftClientSoundDefinitions`, and particles with `MinecraftClientParticle`.
 - `scripts/*.ts`: The TypeScript files in your behavior pack's scripts will by automatically compiled into `main.js` in your output. Note that `main.ts` is treated as the entry point for your input, so only files referenced by `main.ts` will be built.
+
+### Development-Only Content
+Content for development builds only, such as debug entities or test commands, can be written from `*.mod.ts` files by checking the build environment. `netherite build` and `netherite test` are development builds, and `netherite export` and `netherite validate` are production builds:
+
+```ts
+import * as netherite from "@coldiron/netherite/api";
+
+if (netherite.Context.options.environment === "development") {
+    new netherite.MinecraftServerEntity({ /* a debug entity */ });
+}
+```
+
+In scripts, use `$DEVELOPMENT`. To leave out a whole file, import it inside the block:
+
+```ts
+declare const $DEVELOPMENT: boolean;
+
+if ($DEVELOPMENT) {
+    import("./debug/commands.ts");
+}
+```
 
 ### Scripting
 As mentioned above, scripting in Netherite is intended to be done in TypeScript. This is not required, you could delete `main.ts`, replace it with `main.js` and do all your work in vanilla JavaScript. TypeScript is recommended however, as it affords you the benifits of type-safety and improved code completion in your editor. Running `netherite build` will also build your TypeScript files into a single JavaScript output, `main.js`.
 
-Your output also maintains source maps, meaning that you place breakpoints in your TypeScript source files and they will break in the debugger if you have the [Minecraft Debugger Extension](https://marketplace.visualstudio.com/items?itemName=mojang-studios.minecraft-debugger).
+Development builds (`netherite build`) also include source maps (exports leave them out), meaning that you place breakpoints in your TypeScript source files and they will break in the debugger if you have the [Minecraft Debugger Extension](https://marketplace.visualstudio.com/items?itemName=mojang-studios.minecraft-debugger).
 
 ### Modules
 A strong focus of Netherite is to improve modularity and make efficient use of development time. Keywords allow for easy dragging and dropping of files between projects is one way this goal is realized. But the primary benefit is gained through the use of modules.

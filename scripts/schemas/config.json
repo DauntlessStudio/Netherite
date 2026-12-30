@@ -9,6 +9,35 @@
 		"molang/string.json": "string",
 		"molang/boolean.json": "string | boolean"
 	},
+	"patches": [
+		"Fixes deep-merged into a source schema file at a JSON pointer before bundling, for properties the community schema is missing. Remove a patch once the pinned commit includes the fix. queue_command.target: https://wiki.bedrock.dev/entities/entity-events#queue-command",
+		{
+			"file": "behavior/entities/format/events.json",
+			"pointer": "/definitions/event_base/properties/queue_command",
+			"merge": {
+				"properties": {
+					"target": {
+						"$ref": "../filters/filters/types/subject.json",
+						"title": "Target",
+						"description": "The entity in the event's context that runs the command. Defaults to `self`."
+					}
+				}
+			}
+		},
+		{
+			"file": "behavior/entities/format/events.json",
+			"pointer": "/definitions/weighted_event_base/properties/queue_command",
+			"merge": {
+				"properties": {
+					"target": {
+						"$ref": "../filters/filters/types/subject.json",
+						"title": "Target",
+						"description": "The entity in the event's context that runs the command. Defaults to `self`."
+					}
+				}
+			}
+		}
+	],
 	"targets": [
 		{ "schema": "general/manifest.json", "name": "Manifest", "out": "manifest.ts" },
 		{ "schema": "behavior/item_catalog/crafting_item_catalog.json", "name": "CraftingItemCatalog", "out": "crafting_item_catalog.ts" },

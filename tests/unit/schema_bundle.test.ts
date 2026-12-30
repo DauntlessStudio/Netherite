@@ -1,15 +1,15 @@
 import { assertEquals, assertThrows } from "@std/assert";
 import * as path from "@std/path";
-import { SchemaBundler, toPascalCase } from "../../scripts/schemas/bundle.ts";
+import { SchemaBundler, type SchemaPatch, toPascalCase } from "../../scripts/schemas/bundle.ts";
 import { withTempCwd } from "../helpers/options.ts";
 
 /** Writes `files` (relative path → schema) into the cwd and bundles `root`. */
-function bundle(files: Record<string, unknown>, root: string, overrides: Record<string, string> = {}) {
+function bundle(files: Record<string, unknown>, root: string, overrides: Record<string, string> = {}, patches: SchemaPatch[] = []) {
     for (const [file, schema] of Object.entries(files)) {
         Deno.mkdirSync(path.dirname(file), { recursive: true });
         Deno.writeTextFileSync(file, typeof schema === "string" ? schema : JSON.stringify(schema));
     }
-    return new SchemaBundler(Deno.cwd(), overrides).bundle(root, "Root");
+    return new SchemaBundler(Deno.cwd(), overrides, patches).bundle(root, "Root");
 }
 
 Deno.test("SchemaBundler places a file referenced from many places in definitions once", async () => {
@@ -181,5 +181,37 @@ Deno.test("SchemaBundler drops a description-only items schema when branches typ
 
         assertEquals(result.items, undefined);
         assertEquals(result.oneOf.length, 2);
+    });
+});
+
+Deno.test("SchemaBundler deep-merges patches into source files before bundling", async () => {
+    await withTempCwd(() => {
+        const files = {
+            "types/subject.json": { title: "Subject", type: "string", enum: ["self", "other"] },
+            "events/events.json": {
+                type: "object",
+                properties: {
+                    queue_command: { type: "object", properties: { command: { type: "string" } } },
+                },
+            },
+        };
+        const patch: SchemaPatch = {
+            file: "events/events.json",
+            pointer: "/properties/queue_command",
+            merge: { properties: { target: { $ref: "../types/subject.json" } } },
+        };
+
+        const result = bundle(files, "events/events.json", {}, [patch]);
+
+        assertEquals(result.properties.queue_command.properties, {
+            command: { type: "string" },
+            target: { $ref: "#/definitions/Subject" },
+        });
+
+        assertThrows(
+            () => bundle(files, "events/events.json", {}, [{ ...patch, pointer: "/properties/missing" }]),
+            Error,
+            "Could not resolve",
+        );
     });
 });

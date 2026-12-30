@@ -37,19 +37,26 @@ export class Script {
             return;
         }
     
+        const development = Config.Options.environment === "development";
+
         this.buildOptions = {
             plugins: [minecraftExternals, ...denoPlugins()],
             entryPoints: ["./src/behavior_pack/scripts/main.ts"],
             outfile: Config.Paths.bp.scripts + `/main.js`,
             bundle: true,
-            sourcemap: "inline",
+            // An inline source map carries the TypeScript sources, which shouldn't ship in an export.
+            sourcemap: development ? "inline" : false,
             format: "esm",
             logLevel: watch ? "info" : undefined,
             write: false,
             minify: this.minify,
+            // esbuild only drops `if (false) { ... }` blocks when minifying syntax, so production builds always do,
+            // even with `--no-obfuscate`. Names and whitespace are kept unless `minify` is set.
+            minifySyntax: this.minify || !development,
             // Resolved at bundle time rather than by the keyword pass on main.js, so code behind `if ($BETA)`
             // (such as the GameTest suite) is removed from non-beta bundles instead of shipping inert.
-            define: { "$BETA": String(Config.Beta) },
+            // `$DEVELOPMENT` works the same way, so code behind `if ($DEVELOPMENT)` is left out of exports.
+            define: { "$BETA": String(Config.Beta), "$DEVELOPMENT": String(development) },
         };
     
         if (watch) {

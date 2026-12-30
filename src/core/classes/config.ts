@@ -4,7 +4,7 @@ import { v4 } from "uuid";
 import * as path from "@std/path";
 import type { EnvironmentType, ProjectOptions } from "./project.ts";
 import { Buffer } from "node:buffer";
-import { assertFormatVersion, assertSafeNamespace, JSONCParse, Logger } from "../utils/index.ts";
+import { assertFormatVersion, assertSafeNamespace, assertUUIDOverrides, JSONCParse, Logger, type UUIDCategory } from "../utils/index.ts";
 import { ModuleManager } from "./index.ts";
 import deno from "../../../deno.json" with {type: "json" };
 
@@ -224,10 +224,22 @@ export class Config {
             throw `netherite.config.ts: ${(error as Error).message}`;
         }
 
+        try {
+            assertUUIDOverrides(config.uuids);
+        } catch (error) {
+            throw `netherite.config.ts: ${(error as Error).message}`;
+        }
+
         this.setOptions({environment, ...config});
     }
 
+    /**
+     * The UUID for a manifest category: the override from `uuids` in `netherite.config.ts`, or one derived from `uuid`.
+     */
     public static async getUUID(category: string): Promise<string> {
+        const override = Config.Options.uuids?.[category as UUIDCategory];
+        if (override) return override;
+
         const hash = await crypto.subtle.digest("SHA-256", new Uint8Array(Buffer.from(category + Config.Options.uuid)));
         return v4({rng: () => new Uint8Array(Buffer.from(hash, 0, 16))});
     }

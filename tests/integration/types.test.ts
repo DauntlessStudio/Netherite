@@ -45,9 +45,12 @@ const expected = {
         "items/types/loose_item.json",
         "loot_tables/test/types/types/full_loot.json",
         "recipes/types/brewing.json",
+        "recipes/types/brewing_container.json",
         "recipes/types/furnace.json",
         "recipes/types/shaped.json",
         "recipes/types/shapeless.json",
+        "recipes/types/smithing_transform.json",
+        "recipes/types/smithing_trim.json",
         "trading/test/types/types/full_trades.json",
     ],
     rp: [

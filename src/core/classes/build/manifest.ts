@@ -6,11 +6,11 @@ import { doesPathExist, writeTextToDist } from "../../utils/fileIO.ts";
 import { assertFormatVersion, JSONCParse } from "../../utils/index.ts";
 import { parseScriptDependencies, type ScriptDependency } from "../../utils/manifest_deps.ts";
 import { Logger } from "../../utils/logger.ts";
+import { UUID_CATEGORIES, type UUIDCategory } from "../../utils/uuid.ts";
 
 export type ManifestPack = "bp" | "rp" | "world" | "skin";
 
-export const UUID_CATEGORIES = ["behavior", "data", "script", "resource", "resources", "world", "world_template", "skin", "skin_pack"] as const;
-export type UUIDCategory = typeof UUID_CATEGORIES[number];
+export { UUID_CATEGORIES, type UUIDCategory };
 
 /**
  * Read-only project data that Netherite computes and hands to `*.mod.ts` files.

@@ -47,6 +47,39 @@ new netherite.MinecraftServerRecipe({
     },
 }, "types");
 
+new netherite.MinecraftServerRecipe({
+    "minecraft:recipe_brewing_container": {
+        description: { identifier: "$NAMESPACE:brewing_container" },
+        tags: ["brewing_stand"],
+        input: "minecraft:potion",
+        reagent: "minecraft:gunpowder",
+        output: "minecraft:splash_potion",
+    },
+}, "types");
+
+new netherite.MinecraftServerRecipe({
+    format_version: "1.20.10",
+    "minecraft:recipe_smithing_transform": {
+        description: { identifier: "$NAMESPACE:smithing_transform" },
+        tags: ["smithing_table"],
+        template: "minecraft:netherite_upgrade_smithing_template",
+        base: "$NAMESPACE:diamond_tool",
+        addition: "minecraft:netherite_ingot",
+        result: "$NAMESPACE:netherite_tool",
+    },
+}, "types");
+
+new netherite.MinecraftServerRecipe({
+    format_version: "1.20.10",
+    "minecraft:recipe_smithing_trim": {
+        description: { identifier: "$NAMESPACE:smithing_trim" },
+        tags: ["smithing_table"],
+        template: { tag: "minecraft:trim_templates" },
+        base: { tag: "minecraft:trimmable_armors" },
+        addition: { tag: "minecraft:trim_materials" },
+    },
+}, "types");
+
 // Forms the hand-written types allowed that vanilla never uses.
 const _oldUnlock: netherite.ServerRecipeShapedData = {
     description: { identifier: "$NAMESPACE:old" },

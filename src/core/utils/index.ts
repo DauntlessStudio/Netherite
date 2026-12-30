@@ -11,3 +11,4 @@ export * from "./output_path.ts";
 export * from "./dist_owners.ts";
 export * from "./source_priority.ts";
 export * from "./github_actions.ts";
+export * from "./uuid.ts";
