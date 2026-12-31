@@ -92,6 +92,13 @@ Deno.test({
                 assertEquals(sounds["test_fixture.shared"], { category: "ui", sounds: ["sounds/from_project"] });
             });
 
+            await t.step("flipbook textures merge mod and project entries, project wins", () => {
+                assertEquals(readJson(path.join(rp, "textures", "flipbook_textures.json")), [
+                    { flipbook_texture: "textures/blocks/mod_lamp", atlas_tile: "test_fixture_lamp" },
+                    { flipbook_texture: "textures/blocks/from_project", atlas_tile: "test_fixture_shared" },
+                ]);
+            });
+
             await t.step("manifests are generated and linked", () => {
                 const bpManifest = readJson(path.join(bp, "manifest.json"));
                 const rpManifest = readJson(path.join(rp, "manifest.json"));
@@ -390,13 +397,27 @@ class Lang extends netherite.MinecraftClientLanguage {
 new Lang({ "escape.key": "value" });
 `);
 
+            // Generic files whose path is changed after the API checked it.
+            Deno.writeTextFileSync(path.join(modDir, "escape_generic_json.mod.ts"), `
+import * as netherite from "@coldiron/netherite/api";
+
+const file = new netherite.MinecraftGenericJSON("BP/ok.json", {});
+(file as unknown as { path: string }).path = "BP/../../../../escape_generic.json";
+`);
+            Deno.writeTextFileSync(path.join(modDir, "escape_generic_text.mod.ts"), `
+import * as netherite from "@coldiron/netherite/api";
+
+const file = new netherite.MinecraftGenericText("RP/ok.txt", "x");
+(file as unknown as { path: string }).path = "RP/$NAMESPACE/../../../../../escape_generic.txt";
+`);
+
             const log = await buildFixture(dir);
 
             const escaped = [...listFiles(dir), ...Deno.readDirSync(path.dirname(dir)).map((entry) => entry.name)]
                 .filter((file) => path.basename(file).startsWith("escape_") && !file.endsWith(".mod.ts"));
             assertEquals(escaped, []);
 
-            for (const modFile of ["escape_identifier", "escape_custom", "escape_absolute", "escape_lang"]) {
+            for (const modFile of ["escape_identifier", "escape_custom", "escape_absolute", "escape_lang", "escape_generic_json", "escape_generic_text"]) {
                 assert(log.includes(`Rejected the output of "${path.join(modDir, `${modFile}.mod.ts`)}"`), `${modFile}\n${log}`);
             }
 

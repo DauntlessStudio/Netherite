@@ -1,8 +1,8 @@
 import * as path from "@std/path";
-import { bySourcePriority, deepMergeReplace, JSONCParse, keywordReplacer, type KeywordContext, Logger, mergeCraftingItemCatalogs, mergeMaterials, mergeSkins, removeIfExists, writeTextToDist } from "../../utils/index.ts";
+import { bySourcePriority, deepMergeReplace, JSONCParse, keywordReplacer, type KeywordContext, Logger, mergeCraftingItemCatalogs, mergeFlipbookTextures, mergeMaterials, mergeSkins, removeIfExists, writeTextToDist } from "../../utils/index.ts";
 import { Config } from "../index.ts";
 import type { ProjectOptions } from "../project.ts";
-import type { ClientItemTexture, ClientTerrainTexture, ClientSounds, ClientSoundDefinitions, ClientBlocks, Skins, ClientMaterials, ServerCraftingItemCatalog } from "../../../api/api.ts";
+import type { ClientItemTexture, ClientTerrainTexture, ClientSounds, ClientSoundDefinitions, ClientBlocks, Skins, ClientMaterials, ClientFlipbookTextures, ServerCraftingItemCatalog } from "../../../api/api.ts";
 
 /**
  * Combines two composite inputs. `source` is the later input and wins conflicts.
@@ -179,6 +179,7 @@ export class CompositeJSON<T extends object> {
 export const composites = {
     terrain_texture: new CompositeJSON<ClientTerrainTexture>("**/textures/terrain_texture.json", "RP/textures/terrain_texture.json"),
     item_texture: new CompositeJSON<ClientItemTexture>("**/textures/item_texture.json", "RP/textures/item_texture.json"),
+    flipbook_textures: new CompositeJSON<ClientFlipbookTextures>("**/textures/flipbook_textures.json", "RP/textures/flipbook_textures.json", mergeFlipbookTextures),
     sounds: new CompositeJSON<ClientSounds>("**/sounds.json", "RP/sounds.json"),
     sound_definitions: new CompositeJSON<ClientSoundDefinitions>("**/sounds/sound_definitions.json", "RP/sounds/sound_definitions.json"),
     blocks: new CompositeJSON<ClientBlocks>("**/blocks.json", "RP/blocks.json"),

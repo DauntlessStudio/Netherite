@@ -160,7 +160,7 @@ Most files are just processed and sent directly to the output, but some have spe
   - **Beta modules:** a module with a `-beta` version is only listed when you pass `--beta` to `netherite build` or `netherite export`. Without it, Netherite skips it and logs a warning, because a beta dependency stops the pack loading in worlds without the Beta APIs experiment.
   - **Custom manifests:** a `manifest.json` in `src/behavior_pack/` or `src/resource_pack/` replaces the generated one for that pack. You can also write one from a `*.mod.ts` file with `MinecraftServerManifest` / `MinecraftClientManifest`; use `fromDefault()` to start from the generated manifest, and `Context` to read project data such as `Context.uuid("behavior")`. A `src/` file takes priority over a mod file.
 - `languages.json`: Your resource pack's languages list is automatically generated based on the existing `*.lang` files in your project. By default Netherite will create an `en_US.lang` but if you were to add an `en_GB.lang` file for instance, your languages list will automatically update to include both languages.
-- `*.lang`, `sounds.json`, `sound_definitions.json`, `blocks.json`, `terrain_texture.json`, `item_texture.json`, and `materials/entity.material`: These resource files will dynamically merge the input from all your modules and default resource pack together into a single output. Your project always takes priority over modules, and files take priority over `*.mod.ts` output, so from lowest to highest priority the order is: a module's `*.mod.ts` files, a module's files, your project's `*.mod.ts` files, your project's files. A duplicate entry is overwritten as a whole by the source with priority, including any list in it (such as a sound's `sounds`). This lets a project replace a module's default entries from its own `*.mod.ts` files without editing the module. A material defined in both is replaced by your project's definition as a whole.
+- `*.lang`, `sounds.json`, `sound_definitions.json`, `blocks.json`, `terrain_texture.json`, `item_texture.json`, `flipbook_textures.json`, and `materials/entity.material`: These resource files will dynamically merge the input from all your modules and default resource pack together into a single output. Your project always takes priority over modules, and files take priority over `*.mod.ts` output, so from lowest to highest priority the order is: a module's `*.mod.ts` files, a module's files, your project's `*.mod.ts` files, your project's files. A duplicate entry is overwritten as a whole by the source with priority, including any list in it (such as a sound's `sounds`). This lets a project replace a module's default entries from its own `*.mod.ts` files without editing the module. A material defined in both is replaced by your project's definition as a whole.
 - `item_catalog/crafting_item_catalog.json`: The behavior pack's crafting item catalog merges the same way. Categories are combined by `category_name`, groups by `group_identifier.name`, and an item listed more than once only appears once. `*.mod.ts` files can add entries with `MinecraftServerCraftingItemCatalog`, materials with `MinecraftClientMaterial`, sounds with `MinecraftClientSounds` and `MinecraftClientSoundDefinitions`, and particles with `MinecraftClientParticle`.
 - `scripts/*.ts`: The TypeScript files in your behavior pack's scripts will by automatically compiled into `main.js` in your output. Note that `main.ts` is treated as the entry point for your input, so only files referenced by `main.ts` will be built.
 
@@ -371,6 +371,19 @@ new netherite.MinecraftServerSpawnRules({
     }
 });
 ```
+
+There is a class for most file types: entities, items, blocks, recipes, loot and trade tables, spawn rules, animations and animation controllers for both packs, biomes, features, feature rules, dialogue, fogs, particles, geometry, textures, texture sets and more. For anything without one, `MinecraftGenericJSON` and `MinecraftGenericText` write a file to any path in the behavior pack (`BP/`) or resource pack (`RP/`):
+
+```ts
+new netherite.MinecraftGenericJSON("BP/cameras/presets/orbit.json", {
+    format_version: "1.21.90",
+    "minecraft:camera_preset": { identifier: "$NAMESPACE:orbit", inherit_from: "minecraft:free" }
+});
+
+new netherite.MinecraftGenericText("BP/functions/$PATH/setup.mcfunction", "tag @a add $NAMESPACE_ready");
+```
+
+The contents of generic files aren't checked, so use the file type's own class if there is one. Files that Netherite merges or generates, such as `RP/sounds.json`, are rejected.
 
 ## Continuous Integration
 Netherite can check a project in GitHub Actions. `netherite ci` adds the workflows to your project:

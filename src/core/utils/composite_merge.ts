@@ -1,4 +1,6 @@
 import type {
+    ClientFlipbookTexture,
+    ClientFlipbookTextures,
     ClientMaterials,
     ServerCraftingCategory,
     ServerCraftingGroup,
@@ -100,6 +102,21 @@ export function mergeMaterials(target: ClientMaterials, source: ClientMaterials)
         ...source,
         materials: materials as ClientMaterials["materials"],
     };
+}
+
+/** The texture a flipbook entry animates, or undefined if the entry doesn't name one. */
+function flipbookTarget(entry: ClientFlipbookTexture): string | undefined {
+    if (entry.atlas_tile === undefined) return undefined;
+    return JSON.stringify([entry.atlas_tile, entry.atlas_index ?? null, entry.atlas_tile_variant ?? null]);
+}
+
+/**
+ * Merges two flipbook texture lists. Every entry is kept, except that an entry for the same texture (`atlas_tile`,
+ * `atlas_index` and `atlas_tile_variant`) in both is replaced by `source`'s.
+ */
+export function mergeFlipbookTextures(target: ClientFlipbookTextures, source: ClientFlipbookTextures): ClientFlipbookTextures {
+    const overridden = new Set(source.map(flipbookTarget).filter((key) => key !== undefined));
+    return [...target.filter((entry) => !overridden.has(flipbookTarget(entry)!)), ...source];
 }
 
 /**

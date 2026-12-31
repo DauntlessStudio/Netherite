@@ -103,6 +103,7 @@ export class Static {
             composites.sound_definitions.ingestDir(path.join(src, "sounds"));
             composites.terrain_texture.ingestDir(path.join(src, "textures"));
             composites.item_texture.ingestDir(path.join(src, "textures"));
+            composites.flipbook_textures.ingestDir(path.join(src, "textures"));
             composites.entity_material.ingestDir(path.join(src, "materials"));
             composites.sounds.ingestDir(src);
             composites.blocks.ingestDir(src);

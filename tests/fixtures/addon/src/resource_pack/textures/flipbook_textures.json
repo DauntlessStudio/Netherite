@@ -1,0 +1,4 @@
+// A leading comment, as in the vanilla file.
+[
+    { "flipbook_texture": "textures/blocks/from_project", "atlas_tile": "test_fixture_shared" }
+]

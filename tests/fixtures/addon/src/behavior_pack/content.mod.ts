@@ -23,3 +23,9 @@ new netherite.MinecraftClientMaterial()
 new netherite.MinecraftServerCraftingItemCatalog()
     .addItems("equipment", ["$NAMESPACE:mod_item", "$NAMESPACE:static_item"], { name: "$NAMESPACE:itemGroup.name.tools", icon: "$NAMESPACE:mod_item" })
     .addItems("nature", ["$NAMESPACE:mod_plant"]);
+
+new netherite.MinecraftClientFlipbookTextures([
+    { flipbook_texture: "textures/blocks/mod_lamp", atlas_tile: "$NAMESPACE_lamp" },
+    // The project's flipbook_textures.json animates the same tile, with the namespace already resolved.
+    { flipbook_texture: "textures/blocks/from_mod", atlas_tile: "$NAMESPACE_shared" },
+]);

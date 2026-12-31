@@ -30,12 +30,24 @@ async function run(dir: string, args: string[]): Promise<{ success: boolean; log
 
 const expected = {
     bp: [
+        "animation_controllers/types/full_controller.ac.json",
+        "animations/types/full_animation.anim.json",
+        "animations/types/loose_animation.anim.json",
+        "biomes/types/ashlands.biome.json",
         "blocks/types/dummy.json",
         "blocks/types/full_block.json",
         "blocks/types/loose_block.json",
+        "cameras/presets/orbit.json",
+        "dialogue/types/guide.json",
         "entities/types/dummy.json",
         "entities/types/full_entity.json",
         "entities/types/loose_entity.json",
+        "feature_rules/types/ore_rule.json",
+        "features/types/old_scatter.json",
+        "features/types/ore_feature.json",
+        "features/types/single.json",
+        "features/types/snap.json",
+        "functions/tick.json",
         "items/attach.json",
         "items/full_block.json",
         "items/helmet.json",
@@ -66,10 +78,12 @@ const expected = {
         "attachables/types/full_attachable.json",
         "attachables/types/loose_attachable.json",
         "attachables/types/steel_helmet.json",
+        "biomes/types/ashlands.client_biome.json",
         "blocks.json",
         "entity/types/dummy.entity.json",
         "entity/types/egg_texture.entity.json",
         "entity/types/full_entity.entity.json",
+        "fogs/types/ashlands_fog.json",
         "models/entity/player/armor.geo.json",
         "models/entity/player/sword.geo.json",
         "models/types/cube.geo.json",
@@ -81,8 +95,11 @@ const expected = {
         "render_controllers/types/full_rc.rc.json",
         "sounds.json",
         "sounds/sound_definitions.json",
+        "textures/flipbook_textures.json",
         "textures/item_texture.json",
         "textures/terrain_texture.json",
+        "textures/types/steel.texture_set.json",
+        "ui/list.json",
     ],
 };
 
@@ -122,6 +139,40 @@ Deno.test({
                 assert(entity.includes('"default": 1.0'), "float property default should be written as 1.0");
                 const json = JSONCParse(entity);
                 assertEquals(json["minecraft:entity"].description.properties["test_types:size"].range, [0.5, 2.0]);
+            });
+
+            const read = (pack: "behavior_packs/types_bp" | "resource_packs/types_rp", file: string) =>
+                Deno.readTextFileSync(path.join(dir, "dist", "Content", ...pack.split("/"), ...file.split("/")));
+
+            await t.step("world generation files get a namespace and the project's format version", () => {
+                for (const [file, root, id] of [
+                    ["biomes/types/ashlands.biome.json", "minecraft:biome", "test_types:ashlands"],
+                    ["features/types/ore_feature.json", "minecraft:ore_feature", "test_types:ore_feature"],
+                    ["feature_rules/types/ore_rule.json", "minecraft:feature_rules", "test_types:ore_rule"],
+                ]) {
+                    const json = JSON.parse(read("behavior_packs/types_bp", file));
+                    assertEquals(json.format_version, "1.21.90", file);
+                    assertEquals(json[root].description.identifier, id);
+                }
+            });
+
+            await t.step("flipbook textures are written as a list", () => {
+                const list = JSON.parse(read("resource_packs/types_rp", "textures/flipbook_textures.json"));
+                assertEquals(list.map((entry: { atlas_tile: string }) => entry.atlas_tile), ["test_types_lamp", "test_types_lava"]);
+            });
+
+            await t.step("generic files resolve keywords in their path and contents", () => {
+                const camera = read("behavior_packs/types_bp", "cameras/presets/orbit.json");
+                assert(camera.includes('"pos_y": 2.0'), camera);
+                assertEquals(JSON.parse(camera)["minecraft:camera_preset"], {
+                    identifier: "test_types:orbit",
+                    note: "IDENTIFIER",
+                    pos_y: 2,
+                    inherit_from: "minecraft:free",
+                });
+                assertEquals(JSON.parse(read("resource_packs/types_rp", "ui/list.json")), ["a", "b"]);
+                assertEquals(read("behavior_packs/types_bp", "functions/test/types/setup.mcfunction"), "tag @a add test_types_ready");
+                assertEquals(read("behavior_packs/types_bp", "functions/test_types/other.mcfunction"), "say other");
             });
 
             await t.step("spawn rules get defaults and modify() appends conditions", () => {

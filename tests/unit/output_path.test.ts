@@ -21,6 +21,9 @@ Deno.test("resolveModuleOutput resolves endpoints inside their pack", () => {
     // Staying inside the pack after a `..` is fine, and so is a name that only starts with dots.
     assertEquals(resolve("BP/items/../blocks/x.json"), path.resolve(roots.BP, "blocks/x.json"));
     assertEquals(resolve("BP/items/..x.json"), path.resolve(roots.BP, "items/..x.json"));
+    // Only whole names are devices.
+    assertEquals(resolve("BP/items/console.json"), path.resolve(roots.BP, "items/console.json"));
+    assertEquals(resolve("BP/items/com10.json"), path.resolve(roots.BP, "items/com10.json"));
 });
 
 Deno.test("resolveModuleOutput rejects endpoints that escape their pack", () => {
@@ -40,6 +43,20 @@ Deno.test("resolveModuleOutput rejects endpoints that escape their pack", () => 
         "BP/C:x",
         "BP/a:b",
         "BP/a\0b",
+        // Windows device names, which open a device instead of a file.
+        "BP/NUL",
+        "BP/a/nul",
+        "RP/con.json",
+        "BP/COM1.txt",
+        "BP/lpt9/x.json",
+        "BP/CONOUT$",
+        "BP/nul .txt",
+        // Windows drops trailing dots and spaces, so these name another file or directory.
+        "BP/a.json.",
+        "BP/a.json ",
+        "BP/a./b.json",
+        "BP/.. /x.json",
+        "BP/.../x.json",
         "BPx/y",
         "bp/x.json",
         "x/BP/y",

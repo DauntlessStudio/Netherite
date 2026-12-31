@@ -1,5 +1,5 @@
 import { assertEquals } from "@std/assert";
-import { mergeCraftingItemCatalogs, mergeMaterials, mergeSkins } from "../../src/core/utils/composite_merge.ts";
+import { mergeCraftingItemCatalogs, mergeFlipbookTextures, mergeMaterials, mergeSkins } from "../../src/core/utils/composite_merge.ts";
 import type { ServerCraftingItemCatalog } from "../../src/api/types/index.ts";
 
 function catalog(categories: ServerCraftingItemCatalog["minecraft:crafting_items_catalog"]["categories"], format_version = "1.21.60"): ServerCraftingItemCatalog {
@@ -97,4 +97,23 @@ Deno.test("mergeSkins keeps every skin and replaces one defined twice", () => {
         localization_name: "project",
         skins: [skin("module_only", "m.png"), skin("shared", "project.png")],
     });
+});
+
+Deno.test("mergeFlipbookTextures replaces entries for the same texture and keeps the rest", () => {
+    const merged = mergeFlipbookTextures(
+        [
+            { flipbook_texture: "module/lamp", atlas_tile: "lamp", frames: [0, 1, 2] },
+            { flipbook_texture: "module/lava_1", atlas_tile: "lava", atlas_tile_variant: 1 },
+        ],
+        [
+            { flipbook_texture: "project/lamp", atlas_tile: "lamp", frames: [3] },
+            { flipbook_texture: "project/lava_2", atlas_tile: "lava", atlas_tile_variant: 2 },
+        ],
+    );
+
+    assertEquals(merged, [
+        { flipbook_texture: "module/lava_1", atlas_tile: "lava", atlas_tile_variant: 1 },
+        { flipbook_texture: "project/lamp", atlas_tile: "lamp", frames: [3] },
+        { flipbook_texture: "project/lava_2", atlas_tile: "lava", atlas_tile_variant: 2 },
+    ]);
 });

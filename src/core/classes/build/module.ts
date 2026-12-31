@@ -246,7 +246,9 @@ export class Module {
                 return { kind: "language", outputPath: "language", response, langs: this.parseLangs(response.name) };
             }
 
-            return { kind: "file", outputPath: resolveModuleOutput(endpoint, roots, pathValue, distRoot), response };
+            // `$NAMESPACE` is resolved before the check, so the path that is checked is the path that is written.
+            const resolved = typeof endpoint === "string" ? endpoint.replaceAll("$NAMESPACE", Config.Options.namespace) : endpoint;
+            return { kind: "file", outputPath: resolveModuleOutput(resolved, roots, pathValue, distRoot), response };
         });
     }
 

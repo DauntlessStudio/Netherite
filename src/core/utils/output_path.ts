@@ -30,6 +30,12 @@ export function resolveModuleOutput(endpoint: unknown, roots: { BP: string; RP: 
         throw new Error(`Invalid output endpoint ${JSON.stringify(endpoint)}: must be a relative path inside the pack.`);
     }
 
+    for (const segment of rest.split("/")) {
+        if (isUnsafeSegment(segment)) {
+            throw new Error(`Invalid output endpoint ${JSON.stringify(endpoint)}: ${JSON.stringify(segment)} is not a safe file name on Windows.`);
+        }
+    }
+
     // A lexical check: the pack roots may be junctions into Minecraft's development pack folders, which realpath
     // would follow. Mod output only supplies file contents, so it cannot create links of its own.
     const resolved = path.resolve(root, rest);
@@ -38,6 +44,17 @@ export function resolveModuleOutput(endpoint: unknown, roots: { BP: string; RP: 
     }
 
     return resolved;
+}
+
+/**
+ * Whether Windows would open something other than the file a path segment names. A device name such as `NUL` or `COM1`,
+ * with or without an extension, opens the device instead of a file in the pack. A trailing dot or space is dropped, so
+ * `a.json.` would write over `a.json` without matching the paths recorded for it. Rejected on every platform, because
+ * packs are shared between them.
+ */
+function isUnsafeSegment(segment: string): boolean {
+    if (segment === "" || segment === "." || segment === "..") return false;
+    return /[. ]$/.test(segment) || /^(con|prn|aux|nul|conin\$|conout\$|com[0-9\u00b9\u00b2\u00b3]|lpt[0-9\u00b9\u00b2\u00b3]) *(\.|$)/i.test(segment);
 }
 
 /**

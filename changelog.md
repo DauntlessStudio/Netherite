@@ -9,6 +9,13 @@
 - `MinecraftServerRecipe` now writes smithing table recipes (`minecraft:recipe_smithing_transform` and `minecraft:recipe_smithing_trim`) and brewing container recipes (`minecraft:recipe_brewing_container`), named after their identifier like the other recipes. Added the `ServerRecipeSmithingTrim` and `ServerRecipeSmithingTrimData` types, and `ServerRecipe` now includes the smithing and brewing container recipe types.
 - Fixed a module's files overriding the project's `*.mod.ts` output in `.lang` files and merged files (such as `sounds.json`, `blocks.json`, the texture lists and `entity.material`), a regression in 1.3.2. Anything in the project now overrides a module. From lowest to highest priority: module `*.mod.ts` files, module files, project `*.mod.ts` files, project files.
 - Added `MinecraftServerSpawnRules` for writing entity spawn rules (`spawn_rules/*.json`) from `*.mod.ts` files, with the `ServerSpawnRules*` types.
+- Added `*.mod.ts` classes for more file types, each with matching types:
+  - Behavior pack: `MinecraftServerAnimation`, `MinecraftServerAnimationController`, `MinecraftServerBiome`, `MinecraftServerFeature`, `MinecraftServerFeatureRule` and `MinecraftServerDialogue`.
+  - Resource pack: `MinecraftClientBiome`, `MinecraftClientFog`, `MinecraftClientTextureSet` and `MinecraftClientFlipbookTextures`.
+- Added `MinecraftGenericJSON` and `MinecraftGenericText`, which write any other JSON or text file to a path starting with `BP/` or `RP/`. Paths outside the two packs are rejected, and so are files Netherite merges or generates, such as `RP/sounds.json`.
+- `flipbook_textures.json` is now merged from modules, `*.mod.ts` files and the project. Previously the project's file replaced a module's. An entry for the same `atlas_tile`, `atlas_index` and `atlas_tile_variant` is replaced by the source with priority.
+- `$NAMESPACE` is now replaced in the output paths of `*.mod.ts` files, such as in a `subpath`.
+- Output paths from `*.mod.ts` files can no longer contain Windows device names (such as `NUL` or `COM1.json`) or names ending in a dot or space, which could write to something other than the named file.
 ## [1.3.2]
 - Fixed lang entries from `*.mod.ts` files overriding the same entries in the project's `.lang` files. Entries in `.lang` files now always win.
 - Fixed `.lang` output containing the same key twice when one source used a keyword (`item.$NAMESPACE:sword`) and another the resolved value (`item.my_ns:sword`).

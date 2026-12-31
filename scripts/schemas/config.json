@@ -10,7 +10,7 @@
 		"molang/boolean.json": "string | boolean"
 	},
 	"patches": [
-		"Fixes deep-merged into a source schema file at a JSON pointer before bundling, for properties the community schema is missing. Remove a patch once the pinned commit includes the fix. queue_command.target: https://wiki.bedrock.dev/entities/entity-events#queue-command",
+		"Fixes deep-merged into a source schema file at a JSON pointer before bundling, for properties the community schema is missing or leaves untyped. Remove a patch once the pinned commit includes the fix. queue_command.target: https://wiki.bedrock.dev/entities/entity-events#queue-command. Biome noise_range, top_slide.enabled and optional grass color: vanilla biomes in Mojang/bedrock-samples. snap_to_surface_feature.vertical_search_range: the name of search_range before format version 1.26.50. min_sides_must_attach: microsoft/minecraft-samples",
 		{
 			"file": "behavior/entities/format/events.json",
 			"pointer": "/definitions/event_base/properties/queue_command",
@@ -36,6 +36,42 @@
 					}
 				}
 			}
+		},
+		{
+			"file": "behavior/biomes/format/components/surface_material_adjustments.json",
+			"pointer": "/properties/adjustments/items/properties/noise_range/items/0",
+			"merge": { "type": "number" }
+		},
+		{
+			"file": "behavior/biomes/format/components/surface_material_adjustments.json",
+			"pointer": "/properties/adjustments/items/properties/noise_range/items/1",
+			"merge": { "type": "number" }
+		},
+		{
+			"file": "behavior/biomes/format/components/mountain_parameters.json",
+			"pointer": "/properties/top_slide/properties/enabled",
+			"merge": { "type": "boolean" }
+		},
+		{
+			"file": "resource/biomes/format/components/grass_appearance.json",
+			"pointer": "",
+			"merge": { "required": [] }
+		},
+		{
+			"file": "behavior/features/features/minecraft.snap_to_surface_feature.json",
+			"pointer": "/properties",
+			"merge": {
+				"vertical_search_range": {
+					"title": "Vertical Search Range",
+					"description": "Range to search for a surface for snapping the feature. Named `search_range` from format version 1.26.50.",
+					"type": "number"
+				}
+			}
+		},
+		{
+			"file": "behavior/features/features/minecraft.single_block_feature.json",
+			"pointer": "/properties/may_attach_to/properties/min_sides_must_attach",
+			"merge": { "type": "number" }
 		}
 	],
 	"targets": [
@@ -48,6 +84,12 @@
 		{ "schema": "behavior/loot_tables/loot_tables.json", "name": "LootTable", "out": "loot_table.ts" },
 		{ "schema": "behavior/trading/trading.json", "name": "TradeTable", "out": "trade_table.ts" },
 		{ "schema": "behavior/spawn_rules/spawn_rules.json", "name": "SpawnRules", "out": "spawn_rules.ts" },
+		{ "schema": "behavior/animations/animations.json", "name": "ServerAnimation", "out": "server_animation.ts" },
+		{ "schema": "behavior/animation_controllers/animation_controller.json", "name": "ServerAnimationController", "out": "server_animation_controller.ts" },
+		{ "schema": "behavior/biomes/biomes.json", "name": "ServerBiome", "out": "server_biome.ts" },
+		{ "schema": "behavior/features/features.json", "name": "ServerFeature", "out": "server_feature.ts" },
+		{ "schema": "behavior/feature_rules/feature_rules.json", "name": "ServerFeatureRule", "out": "server_feature_rule.ts" },
+		{ "schema": "behavior/dialogue/dialogue.json", "name": "ServerDialogue", "out": "server_dialogue.ts" },
 		{ "schema": "resource/particles/particles.json", "name": "Particle", "out": "particle.ts" },
 		{ "schema": "resource/materials/materials.json", "name": "Materials", "out": "materials.ts" },
 		{ "schema": "resource/entity/entity.json", "name": "ClientEntity", "out": "client_entity.ts" },
@@ -59,6 +101,10 @@
 		{ "schema": "resource/blocks.json", "name": "ClientBlocks", "out": "client_blocks.ts" },
 		{ "schema": "resource/textures/item_texture.json", "name": "ClientItemTexture", "out": "client_item_texture.ts" },
 		{ "schema": "resource/textures/terrain_texture.json", "name": "ClientTerrainTexture", "out": "client_terrain_texture.ts" },
+		{ "schema": "resource/textures/flipbook_textures.json", "name": "ClientFlipbookTextures", "out": "client_flipbook_textures.ts" },
+		{ "schema": "resource/textures/texture_set.json", "name": "ClientTextureSet", "out": "client_texture_set.ts" },
+		{ "schema": "resource/fog/fog.json", "name": "ClientFog", "out": "client_fog.ts" },
+		{ "schema": "resource/biomes/biomes.json", "name": "ClientBiome", "out": "client_biome.ts" },
 		{ "schema": "resource/sounds.json", "name": "ClientSounds", "out": "client_sounds.ts" },
 		{ "schema": "resource/sounds/sound_definitions.json", "name": "ClientSoundDefinitions", "out": "client_sound_definitions.ts" },
 		{ "schema": "skinpacks/skins.json", "name": "Skins", "out": "skins.ts" }
